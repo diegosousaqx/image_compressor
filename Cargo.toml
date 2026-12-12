@@ -1,0 +1,15 @@
+[package]
+name = "image-compressor"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[dependencies]
+dssim-core = "3.4"
+eframe = { version = "0.38.0", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+mozjpeg = { version = "0.10", default-features = false }
+oxipng = { version = "10.2", default-features = false, features = ["parallel"] }
+quantizr = "1.4"
+rfd = "0.18.0"
+webp = "0.3"
