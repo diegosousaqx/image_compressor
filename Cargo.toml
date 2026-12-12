@@ -13,3 +13,6 @@ oxipng = { version = "10.2", default-features = false, features = ["parallel"] }
 quantizr = "1.4"
 rfd = "0.18.0"
 webp = "0.3"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

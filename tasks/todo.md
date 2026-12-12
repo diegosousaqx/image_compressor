@@ -166,11 +166,11 @@
 
 **Estimated scope:** Small (2 files)
 
-## Checkpoint: V1 completa — falta validação manual da interface
+## Checkpoint: V1 completa — concluído
 
 - [x] Critérios de sucesso de `SPEC.md` atendidos.
 - [x] Testes, formatação, Clippy e build release passam.
-- [ ] Fluxo completo de lote foi exercitado manualmente.
+- [x] Fluxo completo de lote foi exercitado manualmente.
 - [x] Task 6 registra medições reproduzíveis e conclusão.
 
 ---
