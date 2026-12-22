@@ -1,5 +1,8 @@
 # Compressor de Imagens em Rust
 
+<p align="center"><img src="./assets/image_compressor.png" width="100" height="100" alt="image compressor logo"></p>
+<br/>
+
 Aplicativo desktop local e 100% offline para reduzir o tamanho de arquivos **PNG**, **JPG/JPEG** e **WebP** sem alterar os arquivos originais.
 
 ## Features
