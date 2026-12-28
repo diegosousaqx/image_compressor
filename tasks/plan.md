@@ -146,3 +146,19 @@ Adicionar `CompressionProfile` (`Fast`, `Balanced`, `Max`) em `src/compression.r
 
 ### Risks and Mitigations
 - **Canal desconectado ou cancelamento em corrida:** ao receber `Finished` ou desconexão, qualquer item ainda em `Processing` recebe estado explícito (`Cancelled` se cancelado, `Failed` se erro inesperado) e `self.busy` volta para `false`.
+
+---
+
+## Delta Plan: `settings-preferences`
+
+Source spec: `spec/SPEC-settings-preferences.md`
+
+### Overview
+Criar `src/settings.rs` para persistir idioma, tema e tamanho de fonte (`11..=22 px`) em `settings.ini` sem novas dependências; encapsular paleta (`ThemePalette`) e escala tipográfica (`TypeScale`) para suportar tema Escuro/Claro e fonte configurável em toda a UI; adicionar modal centralizado de Configurações em `src/app.rs` (movendo a troca de idioma para dentro dele).
+
+### Implementation Order
+1. **Task 17:** Criar `src/settings.rs` (`AppSettings`, `ThemeMode`, `TypeScale`, parse/serialize/load/save + testes unitários) e carregar preferências na inicialização em `src/main.rs` (título da janela já no idioma salvo).
+2. **Task 18:** Adicionar strings de Configurações em `src/i18n.rs`, introduzir `ThemePalette` (Dark + Light) e `TypeScale` em `src/app.rs`, substituir tamanhos hardcoded e cores fixas, mover `PT | EN` para o modal centralizado de Configurações (`Ctrl+,` / `Esc`) e salvar ao alterar.
+
+### Risks and Mitigations
+- **Overflow de texto com fonte grande (`20–22 px`):** ajustar alturas de linha proporcionalmente à fonte (`row_h = (type_scale.body + type_scale.caption + 14.0).max(38.0)`) para evitar corte vertical em `22 px`.

@@ -3,15 +3,32 @@ use std::{
     ffi::OsStr,
     fmt,
     fs::{self, File, OpenOptions},
-    io::{self, Write},
+    io::{self, Cursor, Write},
     path::{Path, PathBuf},
 };
 
-use image::DynamicImage;
+use image::{DynamicImage, ImageFormat, ImageReader, Limits};
+
+const MAX_INPUT_BYTES: u64 = 100 * 1024 * 1024;
+const MAX_IMAGE_DIMENSION: u32 = 16_384;
+const MAX_ALLOC_BYTES: u64 = 512 * 1024 * 1024;
 
 #[derive(Debug)]
 pub enum CompressionError {
     UnsupportedFormat(PathBuf),
+    FormatMismatch {
+        expected: &'static str,
+        actual: String,
+    },
+    FileTooLarge {
+        bytes: u64,
+        max_bytes: u64,
+    },
+    ImageTooLarge {
+        width: u32,
+        height: u32,
+        max_dimension: u32,
+    },
     InvalidQuality(u8),
     MissingFileName,
     TooManyNameCollisions,
@@ -35,6 +52,22 @@ impl fmt::Display for CompressionError {
                 formatter,
                 "Formato não suportado: {}. Use PNG, JPG ou WebP.",
                 path.display()
+            ),
+            Self::FormatMismatch { expected, actual } => write!(
+                formatter,
+                "Conteúdo do arquivo ({actual}) não corresponde à extensão esperada ({expected})."
+            ),
+            Self::FileTooLarge { bytes, max_bytes } => write!(
+                formatter,
+                "Arquivo muito grande ({bytes} B); limite máximo de {max_bytes} B."
+            ),
+            Self::ImageTooLarge {
+                width,
+                height,
+                max_dimension,
+            } => write!(
+                formatter,
+                "Dimensões da imagem ({width}×{height}) excedem o limite seguro de {max_dimension}×{max_dimension}."
             ),
             Self::InvalidQuality(quality) => {
                 write!(
@@ -146,6 +179,57 @@ impl Format {
             _ => Err(CompressionError::UnsupportedFormat(path.to_path_buf())),
         }
     }
+
+    fn image_format(self) -> ImageFormat {
+        match self {
+            Self::Png => ImageFormat::Png,
+            Self::Jpeg => ImageFormat::Jpeg,
+            Self::Webp => ImageFormat::WebP,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Png => "PNG",
+            Self::Jpeg => "JPEG",
+            Self::Webp => "WebP",
+        }
+    }
+}
+
+fn image_limits() -> Limits {
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_DIMENSION);
+    limits.max_image_height = Some(MAX_IMAGE_DIMENSION);
+    limits.max_alloc = Some(MAX_ALLOC_BYTES);
+    limits
+}
+
+fn validate_magic_and_dimensions(bytes: &[u8], expected: Format) -> Result<(), CompressionError> {
+    let actual = image::guess_format(bytes)?;
+    if actual != expected.image_format() {
+        return Err(CompressionError::FormatMismatch {
+            expected: expected.label(),
+            actual: format!("{actual:?}"),
+        });
+    }
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), actual);
+    reader.limits(image_limits());
+    let (width, height) = reader.into_dimensions()?;
+    if width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION {
+        return Err(CompressionError::ImageTooLarge {
+            width,
+            height,
+            max_dimension: MAX_IMAGE_DIMENSION,
+        });
+    }
+    Ok(())
+}
+
+fn decode_bounded(bytes: &[u8], format: Format) -> Result<DynamicImage, CompressionError> {
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), format.image_format());
+    reader.limits(image_limits());
+    reader.decode().map_err(Into::into)
 }
 
 pub fn compress_file(
@@ -172,14 +256,24 @@ pub fn compress_file_with_profile(
         return Err(CompressionError::InvalidQuality(quality));
     }
 
+    let file_size = fs::metadata(input)?.len();
+    if file_size > MAX_INPUT_BYTES {
+        return Err(CompressionError::FileTooLarge {
+            bytes: file_size,
+            max_bytes: MAX_INPUT_BYTES,
+        });
+    }
+
     let original = fs::read(input)?;
     let input_bytes = original.len() as u64;
+    validate_magic_and_dimensions(&original, format)?;
+
     let optimized = match format {
         Format::Png => {
             if quality == 100 {
                 optimize_png(&original, profile)?
             } else if profile == CompressionProfile::Max {
-                let rgba = image::load_from_memory(&original)?.to_rgba8();
+                let rgba = decode_bounded(&original, Format::Png)?.to_rgba8();
                 match search_by_dssim(&rgba, 16, 256, 0.008, |colors| {
                     quantize_png(&rgba, colors as i32, profile)
                 })? {
@@ -191,7 +285,7 @@ pub fn compress_file_with_profile(
             }
         }
         Format::Jpeg => {
-            let image = image::load_from_memory(&original)?;
+            let image = decode_bounded(&original, Format::Jpeg)?;
             if profile == CompressionProfile::Max && quality < 100 {
                 let rgba = image.to_rgba8();
                 match search_by_dssim(
@@ -209,7 +303,7 @@ pub fn compress_file_with_profile(
             }
         }
         Format::Webp => {
-            let image = image::load_from_memory(&original)?;
+            let image = decode_bounded(&original, Format::Webp)?;
             if profile == CompressionProfile::Max && quality < 100 {
                 let rgba = image.to_rgba8();
                 match search_by_dssim(
@@ -309,7 +403,7 @@ fn optimize_png_lossy(
     quality: u8,
     profile: CompressionProfile,
 ) -> Result<Vec<u8>, CompressionError> {
-    let rgba = image::load_from_memory(original)?.to_rgba8();
+    let rgba = decode_bounded(original, Format::Png)?.to_rgba8();
     let max_colors = ((u32::from(quality) * 240) / 99 + 16).clamp(16, 256) as i32;
     quantize_png(&rgba, max_colors, profile)
 }

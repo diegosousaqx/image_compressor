@@ -485,6 +485,69 @@ impl Locale {
         }
     }
 
+    pub fn settings_btn(self) -> &'static str {
+        match self {
+            Self::PtBr => "Configurações",
+            Self::En => "Settings",
+        }
+    }
+
+    pub fn settings_tip(self) -> &'static str {
+        match self {
+            Self::PtBr => "Abrir configurações (Ctrl+,)",
+            Self::En => "Open settings (Ctrl+,)",
+        }
+    }
+
+    pub fn language_label(self) -> &'static str {
+        match self {
+            Self::PtBr => "Idioma",
+            Self::En => "Language",
+        }
+    }
+
+    pub fn theme_label(self) -> &'static str {
+        match self {
+            Self::PtBr => "Tema",
+            Self::En => "Theme",
+        }
+    }
+
+    pub fn theme_dark(self) -> &'static str {
+        match self {
+            Self::PtBr => "Escuro",
+            Self::En => "Dark",
+        }
+    }
+
+    pub fn theme_light(self) -> &'static str {
+        match self {
+            Self::PtBr => "Claro",
+            Self::En => "Light",
+        }
+    }
+
+    pub fn font_size_label(self) -> &'static str {
+        match self {
+            Self::PtBr => "Tamanho da fonte",
+            Self::En => "Font size",
+        }
+    }
+
+    pub fn reset_font_btn(self) -> &'static str {
+        match self {
+            Self::PtBr => "Padrão (14 px)",
+            Self::En => "Default (14 px)",
+        }
+    }
+
+    pub fn close_btn(self) -> &'static str {
+        match self {
+            Self::PtBr => "Fechar",
+            Self::En => "Close",
+        }
+    }
+
     pub fn worker_disconnected_error(self) -> &'static str {
         match self {
             Self::PtBr => "O processamento foi interrompido inesperadamente. Tente novamente.",
@@ -519,6 +582,24 @@ impl Locale {
             }
             (Self::En, CompressionError::UnsupportedFormat(_)) => {
                 "Unsupported format. Use PNG, JPG, or WebP.".to_owned()
+            }
+            (Self::PtBr, CompressionError::FormatMismatch { expected, .. }) => {
+                format!("O conteúdo do arquivo não corresponde à extensão {expected}.")
+            }
+            (Self::En, CompressionError::FormatMismatch { expected, .. }) => {
+                format!("File contents do not match the expected {expected} format.")
+            }
+            (Self::PtBr, CompressionError::FileTooLarge { .. }) => {
+                "Arquivo muito grande (limite máximo: 100 MB).".to_owned()
+            }
+            (Self::En, CompressionError::FileTooLarge { .. }) => {
+                "File is too large (maximum limit: 100 MB).".to_owned()
+            }
+            (Self::PtBr, CompressionError::ImageTooLarge { max_dimension, .. }) => {
+                format!("Imagem excede o limite seguro de {max_dimension}×{max_dimension} px.")
+            }
+            (Self::En, CompressionError::ImageTooLarge { max_dimension, .. }) => {
+                format!("Image exceeds the safe limit of {max_dimension}×{max_dimension} px.")
             }
             (Self::PtBr, CompressionError::Io(io_err))
                 if io_err.kind() == std::io::ErrorKind::NotFound =>

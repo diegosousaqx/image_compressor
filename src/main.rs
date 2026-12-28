@@ -2,6 +2,7 @@
 
 mod app;
 mod i18n;
+mod settings;
 
 const WINDOW_ICON_PNG: &[u8] = include_bytes!("../assets/app_icon.ico");
 
@@ -28,9 +29,12 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
 
+    let settings = settings::AppSettings::load();
+    let title = settings.locale.app_title().to_owned();
+
     eframe::run_native(
-        "Compressor de Imagens",
+        &title,
         options,
-        Box::new(|_| Ok(Box::new(app::App::default()))),
+        Box::new(move |_| Ok(Box::new(app::App::new(settings)))),
     )
 }

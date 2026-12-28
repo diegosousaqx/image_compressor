@@ -259,3 +259,23 @@
 - [x] Adicionar testes unitários em `src/app.rs` para resultado incremental e cancelamento.
 - **Verify:** `cargo test`, `cargo fmt --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo build --release`.
 - **Files:** `src/app.rs`.
+
+---
+
+## Módulo `settings-preferences` (`spec/SPEC-settings-preferences.md`) — concluído
+
+### Task 17: Criar `src/settings.rs` com persistência e `TypeScale` — concluído
+- [x] Implementar `ThemeMode::{Dark, Light}`, `AppSettings { locale, theme, font_size }` (clamp `11..=22`, padrão `14`) e `TypeScale::from_base(u8)`.
+- [x] Implementar `parse` / `serialize` (`chave=valor`) e `load` / `save` em `settings.ini` no diretório de configuração do usuário (com fallback silencioso para padrões em caso de erro).
+- [x] Carregar `AppSettings` em `src/main.rs` para abrir a janela já com o título no idioma salvo.
+- [x] Adicionar testes unitários de serialização, desserialização, clamp e fallback em conteúdo inválido.
+- **Verify:** `cargo test --bin image-compressor` (executado pelo usuário conforme `AGENTS.md`).
+- **Files:** `src/settings.rs`, `src/main.rs`.
+
+### Task 18: Integrar `ThemePalette`, `TypeScale` e modal de Configurações em `src/app.rs` e `src/i18n.rs` — concluído
+- [x] Adicionar textos PT-BR / EN da tela de Configurações em `src/i18n.rs`.
+- [x] Criar `ThemePalette::for_mode(ThemeMode)` (Dark atual + Light de alto contraste) e aplicar `Visuals::dark()`/`Visuals::light()` dinamicamente ao trocar o tema.
+- [x] Substituir tamanhos de fonte hardcoded em `src/app.rs` por `TypeScale` (ajustando altura das linhas da fila proporcionalmente).
+- [x] Remover o seletor `PT | EN` da barra lateral, adicionar botão `"Configurações"` (`Ctrl+,`) e modal centralizado com Idioma, Tema e Tamanho de fonte (`11..=22 px`), salvando imediatamente ao alterar.
+- **Verify:** `cargo fmt --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test`, `cargo build --release` (executados pelo usuário conforme `AGENTS.md`).
+- **Files:** `src/i18n.rs`, `src/app.rs`.

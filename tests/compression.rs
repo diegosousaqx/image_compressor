@@ -325,3 +325,24 @@ fn max_profile_compresses_without_growing() {
 
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn format_mismatch_between_extension_and_magic_bytes_is_rejected() {
+    let root = temp_dir();
+    let outputs = root.join("outputs");
+    fs::create_dir(&outputs).unwrap();
+
+    let png_path = write_image(&root, "real.png", ImageFormat::Png);
+    let spoofed_jpg = root.join("spoofed.jpg");
+    fs::copy(&png_path, &spoofed_jpg).unwrap();
+
+    assert!(matches!(
+        compress_file(&spoofed_jpg, &outputs, 80),
+        Err(CompressionError::FormatMismatch {
+            expected: "JPEG",
+            ..
+        })
+    ));
+
+    fs::remove_dir_all(root).unwrap();
+}

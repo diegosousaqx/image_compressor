@@ -5,8 +5,7 @@ fn main() {
     {
         use std::{env, fs, path::PathBuf};
 
-        let png = fs::read("assets/app_icon_128.png")
-            .expect("assets/app_icon_128.png must exist");
+        let png = fs::read("assets/app_icon_128.png").expect("assets/app_icon_128.png must exist");
         let len = u32::try_from(png.len()).expect("icon PNG too large");
 
         // Standard Windows ICO header wrapping a single 128x128 PNG image

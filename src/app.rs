@@ -20,30 +20,101 @@ use image_compressor::compression::{
     CompressionProfile, CompressionResult, compress_file_with_profile,
 };
 
-use crate::i18n::Locale;
+use crate::{
+    i18n::Locale,
+    settings::{
+        AppSettings, DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, ThemeMode, TypeScale,
+    },
+};
 
 const SIDEBAR_ICON_PNG: &[u8] = include_bytes!("../assets/app_icon_128.png");
 
-const BG_MAIN: Color32 = Color32::from_rgb(4, 6, 11);
-const BG_PANEL: Color32 = Color32::from_rgb(7, 10, 18);
-const BG_DEEP: Color32 = Color32::from_rgb(2, 3, 5);
-const BG_SURFACE: Color32 = Color32::from_rgb(10, 14, 24);
-const BG_BUTTON: Color32 = Color32::from_rgb(15, 21, 36);
-const BG_ROW_HOVER: Color32 = Color32::from_rgb(12, 17, 30);
-const BG_ROW_SELECTED: Color32 = Color32::from_rgb(16, 26, 48);
-const BG_DROP_HOVER: Color32 = Color32::from_rgb(11, 20, 38);
-const BORDER: Color32 = Color32::from_rgb(22, 30, 48);
-const ACCENT: Color32 = Color32::from_rgb(23, 54, 122);
-const ACCENT_TEXT: Color32 = Color32::from_rgb(143, 175, 255);
-const TEXT_PRIMARY: Color32 = Color32::from_rgb(214, 223, 245);
-const TEXT_ON_ACCENT: Color32 = Color32::from_rgb(230, 238, 255);
-const TEXT_SECONDARY: Color32 = Color32::from_rgb(148, 160, 189);
-const TEXT_MUTED: Color32 = Color32::from_rgb(123, 136, 168);
-const SUCCESS: Color32 = Color32::from_rgb(78, 222, 163);
-const ERROR: Color32 = Color32::from_rgb(248, 113, 113);
-const WARN_BG: Color32 = Color32::from_rgb(24, 21, 14);
-const WARN_BORDER: Color32 = Color32::from_rgb(120, 92, 40);
-const WARN_TEXT: Color32 = Color32::from_rgb(234, 179, 80);
+#[derive(Clone, Copy)]
+struct ThemePalette {
+    bg_main: Color32,
+    bg_panel: Color32,
+    bg_deep: Color32,
+    bg_surface: Color32,
+    bg_button: Color32,
+    bg_button_hover: Color32,
+    bg_row_hover: Color32,
+    bg_row_selected: Color32,
+    bg_drop_hover: Color32,
+    border: Color32,
+    accent: Color32,
+    accent_text: Color32,
+    text_primary: Color32,
+    text_on_accent: Color32,
+    text_secondary: Color32,
+    text_muted: Color32,
+    success: Color32,
+    error: Color32,
+    error_bg: Color32,
+    warn_bg: Color32,
+    warn_border: Color32,
+    warn_text: Color32,
+    danger_bg: Color32,
+    disabled_icon: Color32,
+}
+
+impl ThemePalette {
+    fn for_mode(mode: ThemeMode) -> Self {
+        match mode {
+            ThemeMode::Dark => Self {
+                bg_main: Color32::from_rgb(4, 6, 11),
+                bg_panel: Color32::from_rgb(7, 10, 18),
+                bg_deep: Color32::from_rgb(2, 3, 5),
+                bg_surface: Color32::from_rgb(10, 14, 24),
+                bg_button: Color32::from_rgb(15, 21, 36),
+                bg_button_hover: Color32::from_rgb(22, 31, 52),
+                bg_row_hover: Color32::from_rgb(12, 17, 30),
+                bg_row_selected: Color32::from_rgb(16, 26, 48),
+                bg_drop_hover: Color32::from_rgb(11, 20, 38),
+                border: Color32::from_rgb(22, 30, 48),
+                accent: Color32::from_rgb(23, 54, 122),
+                accent_text: Color32::from_rgb(143, 175, 255),
+                text_primary: Color32::from_rgb(214, 223, 245),
+                text_on_accent: Color32::from_rgb(230, 238, 255),
+                text_secondary: Color32::from_rgb(148, 160, 189),
+                text_muted: Color32::from_rgb(123, 136, 168),
+                success: Color32::from_rgb(78, 222, 163),
+                error: Color32::from_rgb(248, 113, 113),
+                error_bg: Color32::from_rgb(38, 16, 18),
+                warn_bg: Color32::from_rgb(24, 21, 14),
+                warn_border: Color32::from_rgb(120, 92, 40),
+                warn_text: Color32::from_rgb(234, 179, 80),
+                danger_bg: Color32::from_rgb(127, 29, 29),
+                disabled_icon: Color32::from_rgb(55, 64, 84),
+            },
+            ThemeMode::Light => Self {
+                bg_main: Color32::from_rgb(245, 247, 251),
+                bg_panel: Color32::from_rgb(255, 255, 255),
+                bg_deep: Color32::from_rgb(238, 242, 248),
+                bg_surface: Color32::from_rgb(241, 245, 250),
+                bg_button: Color32::from_rgb(231, 237, 247),
+                bg_button_hover: Color32::from_rgb(219, 229, 244),
+                bg_row_hover: Color32::from_rgb(237, 242, 250),
+                bg_row_selected: Color32::from_rgb(224, 235, 255),
+                bg_drop_hover: Color32::from_rgb(229, 238, 255),
+                border: Color32::from_rgb(213, 220, 232),
+                accent: Color32::from_rgb(29, 78, 216),
+                accent_text: Color32::from_rgb(29, 78, 216),
+                text_primary: Color32::from_rgb(17, 24, 39),
+                text_on_accent: Color32::from_rgb(255, 255, 255),
+                text_secondary: Color32::from_rgb(55, 65, 81),
+                text_muted: Color32::from_rgb(91, 101, 119),
+                success: Color32::from_rgb(4, 120, 87),
+                error: Color32::from_rgb(185, 28, 28),
+                error_bg: Color32::from_rgb(254, 242, 242),
+                warn_bg: Color32::from_rgb(255, 251, 235),
+                warn_border: Color32::from_rgb(217, 119, 6),
+                warn_text: Color32::from_rgb(146, 64, 14),
+                danger_bg: Color32::from_rgb(185, 28, 28),
+                disabled_icon: Color32::from_rgb(156, 163, 175),
+            },
+        }
+    }
+}
 
 enum FileStatus {
     Pending,
@@ -72,7 +143,9 @@ pub struct App {
     output_directory: Option<PathBuf>,
     quality: u8,
     profile: CompressionProfile,
-    locale: Locale,
+    settings: AppSettings,
+    applied_theme: Option<ThemeMode>,
+    settings_open: bool,
     receiver: Option<Receiver<WorkerMessage>>,
     cancel_flag: Option<Arc<AtomicBool>>,
     busy: bool,
@@ -84,18 +157,25 @@ pub struct App {
     worker_error: Option<String>,
     drop_notice: Option<String>,
     sidebar_icon: Option<TextureHandle>,
-    theme_applied: bool,
 }
 
 impl Default for App {
     fn default() -> Self {
+        Self::new(AppSettings::default())
+    }
+}
+
+impl App {
+    pub fn new(settings: AppSettings) -> Self {
         Self {
             rows: Vec::new(),
             selected_row: None,
             output_directory: None,
             quality: 80,
             profile: CompressionProfile::Balanced,
-            locale: Locale::PtBr,
+            settings,
+            applied_theme: None,
+            settings_open: false,
             receiver: None,
             cancel_flag: None,
             busy: false,
@@ -107,39 +187,44 @@ impl Default for App {
             worker_error: None,
             drop_notice: None,
             sidebar_icon: None,
-            theme_applied: false,
         }
     }
-}
 
-impl App {
+    fn palette(&self) -> ThemePalette {
+        ThemePalette::for_mode(self.settings.theme)
+    }
+
     fn ensure_theme(&mut self, ctx: &egui::Context) {
-        if self.theme_applied {
+        if self.applied_theme == Some(self.settings.theme) {
             return;
         }
-        let mut visuals = Visuals::dark();
-        visuals.panel_fill = BG_MAIN;
-        visuals.window_fill = BG_PANEL;
-        visuals.extreme_bg_color = BG_DEEP;
-        visuals.faint_bg_color = BG_SURFACE;
-        visuals.override_text_color = Some(TEXT_PRIMARY);
-        visuals.widgets.noninteractive.bg_fill = BG_PANEL;
-        visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
-        visuals.widgets.inactive.bg_fill = BG_BUTTON;
-        visuals.widgets.inactive.weak_bg_fill = BG_BUTTON;
-        visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, BORDER);
+        let p = self.palette();
+        let mut visuals = match self.settings.theme {
+            ThemeMode::Dark => Visuals::dark(),
+            ThemeMode::Light => Visuals::light(),
+        };
+        visuals.panel_fill = p.bg_main;
+        visuals.window_fill = p.bg_panel;
+        visuals.extreme_bg_color = p.bg_deep;
+        visuals.faint_bg_color = p.bg_surface;
+        visuals.override_text_color = Some(p.text_primary);
+        visuals.widgets.noninteractive.bg_fill = p.bg_panel;
+        visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, p.border);
+        visuals.widgets.inactive.bg_fill = p.bg_button;
+        visuals.widgets.inactive.weak_bg_fill = p.bg_button;
+        visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, p.border);
         visuals.widgets.inactive.corner_radius = CornerRadius::same(6);
-        visuals.widgets.hovered.bg_fill = Color32::from_rgb(22, 31, 52);
-        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, ACCENT_TEXT);
+        visuals.widgets.hovered.bg_fill = p.bg_button_hover;
+        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, p.accent_text);
         visuals.widgets.hovered.corner_radius = CornerRadius::same(6);
-        visuals.widgets.active.bg_fill = ACCENT;
-        visuals.widgets.active.bg_stroke = Stroke::new(1.5, ACCENT_TEXT);
+        visuals.widgets.active.bg_fill = p.accent;
+        visuals.widgets.active.bg_stroke = Stroke::new(1.5, p.accent_text);
         visuals.widgets.active.corner_radius = CornerRadius::same(6);
-        visuals.selection.bg_fill = ACCENT;
-        visuals.selection.stroke = Stroke::new(1.5, ACCENT_TEXT);
+        visuals.selection.bg_fill = p.accent;
+        visuals.selection.stroke = Stroke::new(1.5, p.accent_text);
         visuals.interact_cursor = Some(egui::CursorIcon::PointingHand);
         ctx.set_visuals(visuals);
-        self.theme_applied = true;
+        self.applied_theme = Some(self.settings.theme);
     }
 
     fn ensure_sidebar_icon(&mut self, ctx: &egui::Context) {
@@ -259,9 +344,10 @@ impl App {
     }
 
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
-        let (open_files, pick_out, start_run, enter, escape, up, down, delete) =
-            ctx.input(|input| {
+        let (open_settings, open_files, pick_out, start_run, enter, escape, up, down, delete) = ctx
+            .input(|input| {
                 (
+                    input.modifiers.command && input.key_pressed(egui::Key::Comma),
                     input.modifiers.command
                         && !input.modifiers.shift
                         && input.key_pressed(egui::Key::O),
@@ -276,6 +362,18 @@ impl App {
                     input.key_pressed(egui::Key::Delete),
                 )
             });
+
+        if open_settings && !self.metadata_notice_pending {
+            self.settings_open = !self.settings_open;
+            return;
+        }
+
+        if self.settings_open {
+            if escape {
+                self.settings_open = false;
+            }
+            return;
+        }
 
         if self.metadata_notice_pending {
             if enter {
@@ -343,7 +441,7 @@ impl App {
         let custom_output_dir = self.output_directory.clone();
         let quality = self.quality;
         let profile = self.profile;
-        let locale = self.locale;
+        let locale = self.settings.locale;
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
         let (sender, receiver) = mpsc::channel();
@@ -385,7 +483,7 @@ impl App {
                 self.drop_notice = None;
             }
             Err(error) => {
-                let message = self.locale.worker_spawn_error(&error.to_string());
+                let message = self.settings.locale.worker_spawn_error(&error.to_string());
                 self.worker_error = Some(message);
             }
         }
@@ -411,7 +509,8 @@ impl App {
                 }
                 Err(TryRecvError::Disconnected) => {
                     self.mark_processing_failed();
-                    self.worker_error = Some(self.locale.worker_disconnected_error().to_owned());
+                    self.worker_error =
+                        Some(self.settings.locale.worker_disconnected_error().to_owned());
                     self.busy = false;
                     self.cancelling = false;
                     self.cancel_flag = None;
@@ -448,7 +547,7 @@ impl App {
     }
 
     fn mark_processing_failed(&mut self) {
-        let msg = self.locale.worker_disconnected_error().to_owned();
+        let msg = self.settings.locale.worker_disconnected_error().to_owned();
         for row in &mut self.rows {
             if matches!(row.status, FileStatus::Processing) {
                 row.status = FileStatus::Failed(msg.clone());
@@ -469,7 +568,7 @@ impl App {
             return;
         }
         if self.busy {
-            self.drop_notice = Some(self.locale.drop_while_busy_notice().to_owned());
+            self.drop_notice = Some(self.settings.locale.drop_while_busy_notice().to_owned());
             return;
         }
         let (supported, skipped) = partition_supported_paths(dropped);
@@ -477,20 +576,22 @@ impl App {
             self.add_files(supported);
         }
         if skipped > 0 {
-            self.drop_notice = Some(self.locale.skipped_files_notice(skipped));
+            self.drop_notice = Some(self.settings.locale.skipped_files_notice(skipped));
         } else {
             self.drop_notice = None;
         }
     }
 
     fn render_sidebar(&mut self, ui: &mut egui::Ui, compact: bool) {
-        let locale = self.locale;
+        let locale = self.settings.locale;
+        let p = self.palette();
+        let ts = self.settings.type_scale();
         ui.spacing_mut().item_spacing = Vec2::new(8.0, 10.0);
 
         let bottom_reserve = if self.worker_error.is_some() {
-            100.0
+            104.0
         } else {
-            54.0
+            58.0
         };
         let scroll_height = (ui.available_height() - bottom_reserve).max(120.0);
 
@@ -501,40 +602,23 @@ impl App {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
 
-                // Top language switcher (PT | EN)
+                // Top Settings button
                 ui.horizontal(|ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        Frame::NONE
-                            .fill(BG_DEEP)
-                            .stroke(Stroke::new(1.0, BORDER))
-                            .corner_radius(CornerRadius::same(6))
-                            .inner_margin(Margin::same(2))
-                            .show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 2.0;
-                                    for (target_locale, tag) in
-                                        [(Locale::En, "EN"), (Locale::PtBr, "PT")]
-                                    {
-                                        let active = self.locale == target_locale;
-                                        let btn = Button::new(
-                                            RichText::new(tag).size(10.5).strong().color(
-                                                if active { TEXT_ON_ACCENT } else { TEXT_MUTED },
-                                            ),
-                                        )
-                                        .fill(if active { ACCENT } else { Color32::TRANSPARENT })
-                                        .stroke(Stroke::NONE)
-                                        .min_size(Vec2::new(28.0, 20.0));
-                                        if ui.add(btn).clicked() && !active {
-                                            self.locale = target_locale;
-                                            ui.ctx().send_viewport_cmd(
-                                                egui::ViewportCommand::Title(
-                                                    target_locale.app_title().to_owned(),
-                                                ),
-                                            );
-                                        }
-                                    }
-                                });
-                            });
+                        let settings_btn = Button::new(
+                            RichText::new(locale.settings_btn())
+                                .size(ts.caption)
+                                .color(p.text_secondary),
+                        )
+                        .fill(p.bg_surface)
+                        .stroke(Stroke::new(1.0, p.border));
+                        if ui
+                            .add(settings_btn)
+                            .on_hover_text(locale.settings_tip())
+                            .clicked()
+                        {
+                            self.settings_open = true;
+                        }
                     });
                 });
 
@@ -550,27 +634,27 @@ impl App {
                     }
                     ui.label(
                         RichText::new(locale.app_title())
-                            .size(15.0)
+                            .size(ts.title)
                             .strong()
-                            .color(TEXT_PRIMARY),
+                            .color(p.text_primary),
                     );
                     Frame::NONE
-                        .fill(BG_SURFACE)
-                        .stroke(Stroke::new(1.0, BORDER))
+                        .fill(p.bg_surface)
+                        .stroke(Stroke::new(1.0, p.border))
                         .corner_radius(CornerRadius::same(6))
                         .inner_margin(Margin::symmetric(8, 3))
                         .show(ui, |ui| {
                             ui.label(
                                 RichText::new("PNG · JPG · WebP")
                                     .monospace()
-                                    .size(11.0)
-                                    .color(TEXT_SECONDARY),
+                                    .size(ts.caption)
+                                    .color(p.text_secondary),
                             );
                         });
                     ui.label(
                         RichText::new(locale.offline_reassurance())
-                            .size(11.0)
-                            .color(TEXT_MUTED),
+                            .size(ts.caption)
+                            .color(p.text_muted),
                     );
                 });
 
@@ -580,17 +664,20 @@ impl App {
                 // FILES section
                 ui.label(
                     RichText::new(locale.section_files())
-                        .size(11.0)
+                        .size(ts.caption)
                         .strong()
-                        .color(TEXT_MUTED),
+                        .color(p.text_muted),
                 );
 
                 ui.columns(2, |columns| {
-                    let add_btn =
-                        Button::new(RichText::new(locale.add_images_short()).color(TEXT_PRIMARY))
-                            .fill(BG_BUTTON)
-                            .stroke(Stroke::new(1.0, BORDER))
-                            .min_size(Vec2::new(columns[0].available_width(), 34.0));
+                    let add_btn = Button::new(
+                        RichText::new(locale.add_images_short())
+                            .size(ts.label)
+                            .color(p.text_primary),
+                    )
+                    .fill(p.bg_button)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .min_size(Vec2::new(columns[0].available_width(), 34.0));
                     if columns[0]
                         .add_enabled(!self.busy, add_btn)
                         .on_hover_text(locale.add_images_tip())
@@ -599,11 +686,14 @@ impl App {
                         self.pick_images();
                     }
 
-                    let out_btn =
-                        Button::new(RichText::new(locale.output_btn()).color(TEXT_PRIMARY))
-                            .fill(BG_BUTTON)
-                            .stroke(Stroke::new(1.0, BORDER))
-                            .min_size(Vec2::new(columns[1].available_width(), 34.0));
+                    let out_btn = Button::new(
+                        RichText::new(locale.output_btn())
+                            .size(ts.label)
+                            .color(p.text_primary),
+                    )
+                    .fill(p.bg_button)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .min_size(Vec2::new(columns[1].available_width(), 34.0));
                     if columns[1]
                         .add_enabled(!self.busy, out_btn)
                         .on_hover_text(locale.output_tip())
@@ -614,8 +704,8 @@ impl App {
                 });
 
                 let dest_frame = Frame::NONE
-                    .fill(BG_DEEP)
-                    .stroke(Stroke::new(1.0, BORDER))
+                    .fill(p.bg_deep)
+                    .stroke(Stroke::new(1.0, p.border))
                     .corner_radius(CornerRadius::same(6))
                     .inner_margin(Margin::symmetric(12, 9))
                     .show(ui, |ui| {
@@ -624,16 +714,16 @@ impl App {
                         ui.horizontal(|ui| {
                             ui.label(
                                 RichText::new(locale.destination_label())
-                                    .size(11.5)
+                                    .size(ts.caption)
                                     .strong()
-                                    .color(TEXT_MUTED),
+                                    .color(p.text_muted),
                             );
                             if self.output_directory.is_some() {
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                     let reset_btn = Button::new(
                                         RichText::new(locale.use_default_btn())
-                                            .size(10.5)
-                                            .color(ACCENT_TEXT),
+                                            .size(ts.caption)
+                                            .color(p.accent_text),
                                     )
                                     .fill(Color32::TRANSPARENT)
                                     .stroke(Stroke::NONE);
@@ -667,8 +757,8 @@ impl App {
                             egui::Label::new(
                                 RichText::new(&dest_text)
                                     .monospace()
-                                    .size(11.5)
-                                    .color(TEXT_SECONDARY),
+                                    .size(ts.caption)
+                                    .color(p.text_secondary),
                             )
                             .truncate(),
                         )
@@ -689,30 +779,30 @@ impl App {
                 // SETTINGS section
                 ui.label(
                     RichText::new(locale.section_settings())
-                        .size(11.0)
+                        .size(ts.caption)
                         .strong()
-                        .color(TEXT_MUTED),
+                        .color(p.text_muted),
                 );
 
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(locale.quality_label())
-                            .size(13.5)
+                            .size(ts.body)
                             .strong()
-                            .color(TEXT_PRIMARY),
+                            .color(p.text_primary),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         Frame::NONE
-                            .fill(BG_DEEP)
-                            .stroke(Stroke::new(1.0, BORDER))
+                            .fill(p.bg_deep)
+                            .stroke(Stroke::new(1.0, p.border))
                             .corner_radius(CornerRadius::same(6))
                             .inner_margin(Margin::symmetric(9, 4))
                             .show(ui, |ui| {
                                 ui.label(
                                     RichText::new(self.quality.to_string())
                                         .monospace()
-                                        .size(12.5)
-                                        .color(ACCENT_TEXT),
+                                        .size(ts.label)
+                                        .color(p.accent_text),
                                 );
                             });
                     });
@@ -732,31 +822,36 @@ impl App {
                     });
                 });
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("1").monospace().size(11.0).color(TEXT_MUTED));
+                    ui.label(
+                        RichText::new("1")
+                            .monospace()
+                            .size(ts.caption)
+                            .color(p.text_muted),
+                    );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(
                             RichText::new("100")
                                 .monospace()
-                                .size(11.0)
-                                .color(TEXT_MUTED),
+                                .size(ts.caption)
+                                .color(p.text_muted),
                         );
                     });
                 });
                 ui.label(
                     RichText::new(locale.quality_hint(self.quality))
-                        .size(11.0)
-                        .color(TEXT_MUTED),
+                        .size(ts.caption)
+                        .color(p.text_muted),
                 );
 
                 ui.label(
                     RichText::new(locale.profile_heading())
-                        .size(13.5)
+                        .size(ts.body)
                         .strong()
-                        .color(TEXT_PRIMARY),
+                        .color(p.text_primary),
                 );
                 Frame::NONE
-                    .fill(BG_DEEP)
-                    .stroke(Stroke::new(1.0, BORDER))
+                    .fill(p.bg_deep)
+                    .stroke(Stroke::new(1.0, p.border))
                     .corner_radius(CornerRadius::same(6))
                     .inner_margin(Margin::same(4))
                     .show(ui, |ui| {
@@ -772,20 +867,20 @@ impl App {
                                 {
                                     let selected = self.profile == profile;
                                     let label = locale.profile_label(profile);
-                                    let btn = Button::new(RichText::new(label).size(11.5).color(
-                                        if selected {
-                                            TEXT_ON_ACCENT
+                                    let btn = Button::new(
+                                        RichText::new(label).size(ts.caption).color(if selected {
+                                            p.text_on_accent
                                         } else {
-                                            TEXT_SECONDARY
-                                        },
-                                    ))
+                                            p.text_secondary
+                                        }),
+                                    )
                                     .fill(if selected {
-                                        ACCENT
+                                        p.accent
                                     } else {
                                         Color32::TRANSPARENT
                                     })
                                     .stroke(if selected {
-                                        Stroke::new(1.0, ACCENT_TEXT)
+                                        Stroke::new(1.0, p.accent_text)
                                     } else {
                                         Stroke::NONE
                                     })
@@ -799,12 +894,12 @@ impl App {
                     });
                 ui.label(
                     RichText::new(locale.profile_hint(self.profile))
-                        .size(11.0)
-                        .color(TEXT_MUTED),
+                        .size(ts.caption)
+                        .color(p.text_muted),
                 );
             });
 
-        // Bottom CTA pinned cleanly below scroll area (no collision at 520px height)
+        // Bottom CTA pinned cleanly below scroll area
         ui.separator();
         ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
             let queued = self.queued_count();
@@ -816,20 +911,20 @@ impl App {
                 } else {
                     locale.cancel_btn()
                 };
-                let cancel_btn = Button::new(RichText::new(label).size(13.5).strong().color(
+                let cancel_btn = Button::new(RichText::new(label).size(ts.body).strong().color(
                     if self.cancelling {
-                        TEXT_MUTED
+                        p.text_muted
                     } else {
-                        TEXT_ON_ACCENT
+                        p.text_on_accent
                     },
                 ))
                 .fill(if self.cancelling {
-                    BG_BUTTON
+                    p.bg_button
                 } else {
-                    Color32::from_rgb(127, 29, 29)
+                    p.danger_bg
                 })
                 .stroke(if self.cancelling {
-                    Stroke::new(1.0, BORDER)
+                    Stroke::new(1.0, p.border)
                 } else {
                     Stroke::NONE
                 })
@@ -845,15 +940,19 @@ impl App {
                 let enabled = can_start && !self.metadata_notice_pending;
                 let cta_btn = Button::new(
                     RichText::new(locale.compress_cta(queued))
-                        .size(13.5)
+                        .size(ts.body)
                         .strong()
-                        .color(if enabled { TEXT_ON_ACCENT } else { TEXT_MUTED }),
+                        .color(if enabled {
+                            p.text_on_accent
+                        } else {
+                            p.text_muted
+                        }),
                 )
-                .fill(if enabled { ACCENT } else { BG_BUTTON })
+                .fill(if enabled { p.accent } else { p.bg_button })
                 .stroke(if enabled {
                     Stroke::NONE
                 } else {
-                    Stroke::new(1.0, BORDER)
+                    Stroke::new(1.0, p.border)
                 })
                 .min_size(Vec2::new(ui.available_width(), 36.0));
                 let cta_tip = locale.compress_tip(queued, self.metadata_notice_pending);
@@ -874,17 +973,17 @@ impl App {
             if let Some(error) = self.worker_error.clone() {
                 let mut dismiss = false;
                 Frame::NONE
-                    .fill(Color32::from_rgb(38, 16, 18))
-                    .stroke(Stroke::new(1.0, ERROR))
+                    .fill(p.error_bg)
+                    .stroke(Stroke::new(1.0, p.error))
                     .corner_radius(CornerRadius::same(6))
                     .inner_margin(Margin::symmetric(10, 6))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(&error).size(11.5).color(ERROR));
+                            ui.label(RichText::new(&error).size(ts.caption).color(p.error));
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 let dismiss_btn =
-                                    Button::new(RichText::new("×").size(13.0).color(ERROR))
+                                    Button::new(RichText::new("×").size(ts.label).color(p.error))
                                         .fill(Color32::TRANSPARENT)
                                         .stroke(Stroke::NONE);
                                 let resp = ui.add(dismiss_btn).on_hover_text(locale.dismiss_tip());
@@ -905,11 +1004,258 @@ impl App {
         });
     }
 
+    fn render_settings_modal(&mut self, ctx: &egui::Context) {
+        if !self.settings_open {
+            return;
+        }
+        let locale = self.settings.locale;
+        let p = self.palette();
+        let ts = self.settings.type_scale();
+
+        let screen = ctx.content_rect();
+        egui::Area::new(egui::Id::unique("settings-modal-backdrop"))
+            .order(egui::Order::Middle)
+            .fixed_pos(screen.min)
+            .show(ctx, |ui| {
+                let (rect, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
+                ui.painter()
+                    .rect_filled(rect, CornerRadius::ZERO, Color32::from_black_alpha(140));
+                if resp.clicked() {
+                    self.settings_open = false;
+                }
+            });
+
+        let mut close_requested = false;
+        let mut changed = false;
+
+        egui::Window::new(locale.settings_btn())
+            .id(egui::Id::unique("settings-modal"))
+            .collapsible(false)
+            .resizable(false)
+            .title_bar(false)
+            .order(egui::Order::Foreground)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .fixed_size(Vec2::new(380.0, 0.0))
+            .frame(
+                Frame::NONE
+                    .fill(p.bg_panel)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(CornerRadius::same(8))
+                    .inner_margin(Margin::same(20)),
+            )
+            .show(ctx, |ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(8.0, 12.0);
+                ui.label(
+                    RichText::new(locale.settings_btn())
+                        .size(ts.title)
+                        .strong()
+                        .color(p.text_primary),
+                );
+                ui.separator();
+
+                // Language
+                ui.label(
+                    RichText::new(locale.language_label())
+                        .size(ts.body)
+                        .strong()
+                        .color(p.text_primary),
+                );
+                Frame::NONE
+                    .fill(p.bg_deep)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(CornerRadius::same(6))
+                    .inner_margin(Margin::same(4))
+                    .show(ui, |ui| {
+                        ui.columns(2, |cols| {
+                            for (idx, (target_locale, label)) in
+                                [(Locale::PtBr, "Português (BR)"), (Locale::En, "English")]
+                                    .into_iter()
+                                    .enumerate()
+                            {
+                                let selected = self.settings.locale == target_locale;
+                                let btn = Button::new(RichText::new(label).size(ts.label).color(
+                                    if selected {
+                                        p.text_on_accent
+                                    } else {
+                                        p.text_secondary
+                                    },
+                                ))
+                                .fill(if selected {
+                                    p.accent
+                                } else {
+                                    Color32::TRANSPARENT
+                                })
+                                .stroke(if selected {
+                                    Stroke::new(1.0, p.accent_text)
+                                } else {
+                                    Stroke::NONE
+                                })
+                                .min_size(Vec2::new(cols[idx].available_width(), 30.0));
+                                if cols[idx].add(btn).clicked() && !selected {
+                                    self.settings.locale = target_locale;
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Title(
+                                        target_locale.app_title().to_owned(),
+                                    ));
+                                    changed = true;
+                                }
+                            }
+                        });
+                    });
+
+                // Theme
+                ui.label(
+                    RichText::new(locale.theme_label())
+                        .size(ts.body)
+                        .strong()
+                        .color(p.text_primary),
+                );
+                Frame::NONE
+                    .fill(p.bg_deep)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(CornerRadius::same(6))
+                    .inner_margin(Margin::same(4))
+                    .show(ui, |ui| {
+                        ui.columns(2, |cols| {
+                            for (idx, (mode, label)) in [
+                                (ThemeMode::Dark, locale.theme_dark()),
+                                (ThemeMode::Light, locale.theme_light()),
+                            ]
+                            .into_iter()
+                            .enumerate()
+                            {
+                                let selected = self.settings.theme == mode;
+                                let btn = Button::new(RichText::new(label).size(ts.label).color(
+                                    if selected {
+                                        p.text_on_accent
+                                    } else {
+                                        p.text_secondary
+                                    },
+                                ))
+                                .fill(if selected {
+                                    p.accent
+                                } else {
+                                    Color32::TRANSPARENT
+                                })
+                                .stroke(if selected {
+                                    Stroke::new(1.0, p.accent_text)
+                                } else {
+                                    Stroke::NONE
+                                })
+                                .min_size(Vec2::new(cols[idx].available_width(), 30.0));
+                                if cols[idx].add(btn).clicked() && !selected {
+                                    self.settings.theme = mode;
+                                    changed = true;
+                                }
+                            }
+                        });
+                    });
+
+                // Font size (px)
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(locale.font_size_label())
+                            .size(ts.body)
+                            .strong()
+                            .color(p.text_primary),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        Frame::NONE
+                            .fill(p.bg_deep)
+                            .stroke(Stroke::new(1.0, p.border))
+                            .corner_radius(CornerRadius::same(6))
+                            .inner_margin(Margin::symmetric(9, 4))
+                            .show(ui, |ui| {
+                                ui.label(
+                                    RichText::new(format!("{} px", self.settings.font_size))
+                                        .monospace()
+                                        .size(ts.label)
+                                        .color(p.accent_text),
+                                );
+                            });
+                    });
+                });
+
+                let prev_font = self.settings.font_size;
+                ui.scope(|ui| {
+                    ui.spacing_mut().slider_width = ui.available_width();
+                    let resp = ui.add(
+                        Slider::new(&mut self.settings.font_size, MIN_FONT_SIZE..=MAX_FONT_SIZE)
+                            .show_value(false),
+                    );
+                    let f_val = self.settings.font_size;
+                    let f_label = locale.font_size_label();
+                    resp.widget_info(move || {
+                        WidgetInfo::labeled(Role::Slider, true, format!("{f_label}: {f_val} px"))
+                    });
+                });
+                if self.settings.font_size != prev_font {
+                    changed = true;
+                }
+
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(format!("{MIN_FONT_SIZE} px"))
+                            .monospace()
+                            .size(ts.caption)
+                            .color(p.text_muted),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(
+                            RichText::new(format!("{MAX_FONT_SIZE} px"))
+                                .monospace()
+                                .size(ts.caption)
+                                .color(p.text_muted),
+                        );
+                    });
+                });
+
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if self.settings.font_size != DEFAULT_FONT_SIZE {
+                        let reset_btn = Button::new(
+                            RichText::new(locale.reset_font_btn())
+                                .size(ts.caption)
+                                .color(p.accent_text),
+                        )
+                        .fill(Color32::TRANSPARENT)
+                        .stroke(Stroke::NONE);
+                        if ui.add(reset_btn).clicked() {
+                            self.settings.font_size = DEFAULT_FONT_SIZE;
+                            changed = true;
+                        }
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let close_btn = Button::new(
+                            RichText::new(locale.close_btn())
+                                .size(ts.label)
+                                .strong()
+                                .color(p.text_on_accent),
+                        )
+                        .fill(p.accent)
+                        .stroke(Stroke::NONE)
+                        .min_size(Vec2::new(96.0, 32.0));
+                        if ui.add(close_btn).clicked() {
+                            close_requested = true;
+                        }
+                    });
+                });
+            });
+
+        if changed {
+            self.settings.save();
+        }
+        if close_requested {
+            self.settings_open = false;
+        }
+    }
+
     fn render_metadata_modal(&mut self, ctx: &egui::Context) {
         if !self.metadata_notice_pending {
             return;
         }
-        let locale = self.locale;
+        let locale = self.settings.locale;
+        let p = self.palette();
+        let ts = self.settings.type_scale();
 
         let screen = ctx.content_rect();
         egui::Area::new(egui::Id::unique("metadata-modal-backdrop"))
@@ -937,8 +1283,8 @@ impl App {
             .fixed_size(Vec2::new(360.0, 0.0))
             .frame(
                 Frame::NONE
-                    .fill(WARN_BG)
-                    .stroke(Stroke::new(1.0, WARN_BORDER))
+                    .fill(p.warn_bg)
+                    .stroke(Stroke::new(1.0, p.warn_border))
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::same(20)),
             )
@@ -946,25 +1292,25 @@ impl App {
                 ui.spacing_mut().item_spacing = Vec2::new(8.0, 10.0);
                 ui.label(
                     RichText::new(locale.metadata_title())
-                        .size(15.0)
+                        .size(ts.title)
                         .strong()
-                        .color(WARN_TEXT),
+                        .color(p.warn_text),
                 );
                 ui.label(
                     RichText::new(locale.metadata_body())
-                        .size(13.0)
-                        .color(TEXT_PRIMARY),
+                        .size(ts.body)
+                        .color(p.text_primary),
                 );
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let ok_btn = Button::new(
                             RichText::new(locale.metadata_confirm())
-                                .size(12.5)
+                                .size(ts.label)
                                 .strong()
-                                .color(TEXT_ON_ACCENT),
+                                .color(p.text_on_accent),
                         )
-                        .fill(ACCENT)
+                        .fill(p.accent)
                         .stroke(Stroke::NONE)
                         .min_size(Vec2::new(140.0, 32.0));
                         if ui.add(ok_btn).clicked() {
@@ -972,11 +1318,11 @@ impl App {
                         }
                         let cancel_btn = Button::new(
                             RichText::new(locale.cancel_btn())
-                                .size(12.5)
-                                .color(TEXT_SECONDARY),
+                                .size(ts.label)
+                                .color(p.text_secondary),
                         )
-                        .fill(BG_BUTTON)
-                        .stroke(Stroke::new(1.0, BORDER))
+                        .fill(p.bg_button)
+                        .stroke(Stroke::new(1.0, p.border))
                         .min_size(Vec2::new(88.0, 32.0));
                         if ui.add(cancel_btn).clicked() {
                             cancel = true;
@@ -996,7 +1342,11 @@ impl App {
     }
 
     fn render_queue(&mut self, ui: &mut egui::Ui) {
-        let locale = self.locale;
+        let locale = self.settings.locale;
+        let p = self.palette();
+        let ts = self.settings.type_scale();
+        let row_h = (ts.body + ts.caption + 14.0).max(38.0);
+        let header_h = (ts.caption + 6.0).max(18.0);
         let total = self.rows.len();
         let queued = self.queued_count();
         let total_saved = self.total_saved_bytes();
@@ -1020,24 +1370,24 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new(locale.queue_heading())
-                    .size(15.0)
+                    .size(ts.title)
                     .strong()
-                    .color(TEXT_PRIMARY),
+                    .color(p.text_primary),
             );
             ui.add_space(4.0);
             ui.label(
                 RichText::new(locale.queue_summary(total, queued))
                     .monospace()
-                    .size(12.0)
-                    .color(TEXT_SECONDARY),
+                    .size(ts.label)
+                    .color(p.text_secondary),
             );
             if total_saved > 0 {
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(locale.total_saved_summary(total_saved))
                         .monospace()
-                        .size(12.0)
-                        .color(SUCCESS),
+                        .size(ts.label)
+                        .color(p.success),
                 );
             }
             if self.busy {
@@ -1046,16 +1396,17 @@ impl App {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if !self.rows.is_empty() {
-                    let clear_all_btn =
-                        Button::new(RichText::new(locale.clear_all_btn()).size(11.5).color(
-                            if !self.busy {
-                                TEXT_SECONDARY
+                    let clear_all_btn = Button::new(
+                        RichText::new(locale.clear_all_btn())
+                            .size(ts.caption)
+                            .color(if !self.busy {
+                                p.text_secondary
                             } else {
-                                TEXT_MUTED
-                            },
-                        ))
-                        .fill(BG_SURFACE)
-                        .stroke(Stroke::new(1.0, BORDER));
+                                p.text_muted
+                            }),
+                    )
+                    .fill(p.bg_surface)
+                    .stroke(Stroke::new(1.0, p.border));
                     if ui.add_enabled(!self.busy, clear_all_btn).clicked() {
                         self.clear_all();
                     }
@@ -1063,15 +1414,15 @@ impl App {
 
                 let clear_btn = Button::new(
                     RichText::new(locale.clear_completed_btn())
-                        .size(11.5)
+                        .size(ts.caption)
                         .color(if has_completed {
-                            TEXT_PRIMARY
+                            p.text_primary
                         } else {
-                            TEXT_MUTED
+                            p.text_muted
                         }),
                 )
-                .fill(BG_SURFACE)
-                .stroke(Stroke::new(1.0, BORDER));
+                .fill(p.bg_surface)
+                .stroke(Stroke::new(1.0, p.border));
                 if ui.add_enabled(has_completed, clear_btn).clicked() {
                     self.clear_completed();
                 }
@@ -1079,11 +1430,15 @@ impl App {
                 if has_retryable {
                     let retry_btn = Button::new(
                         RichText::new(locale.retry_all_btn())
-                            .size(11.5)
-                            .color(if !self.busy { ACCENT_TEXT } else { TEXT_MUTED }),
+                            .size(ts.caption)
+                            .color(if !self.busy {
+                                p.accent_text
+                            } else {
+                                p.text_muted
+                            }),
                     )
-                    .fill(BG_SURFACE)
-                    .stroke(Stroke::new(1.0, BORDER));
+                    .fill(p.bg_surface)
+                    .stroke(Stroke::new(1.0, p.border));
                     if ui
                         .add_enabled(!self.busy, retry_btn)
                         .on_hover_text(locale.retry_all_tip())
@@ -1096,11 +1451,11 @@ impl App {
                 if let Some(dir) = &open_dir {
                     let open_btn = Button::new(
                         RichText::new(locale.open_folder_btn())
-                            .size(11.5)
+                            .size(ts.caption)
                             .strong()
-                            .color(TEXT_ON_ACCENT),
+                            .color(p.text_on_accent),
                     )
-                    .fill(ACCENT)
+                    .fill(p.accent)
                     .stroke(Stroke::NONE);
                     if ui
                         .add(open_btn)
@@ -1117,17 +1472,17 @@ impl App {
             ui.add_space(6.0);
             let mut dismiss = false;
             Frame::NONE
-                .fill(WARN_BG)
-                .stroke(Stroke::new(1.0, WARN_BORDER))
+                .fill(p.warn_bg)
+                .stroke(Stroke::new(1.0, p.warn_border))
                 .corner_radius(CornerRadius::same(6))
                 .inner_margin(Margin::symmetric(12, 6))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(&notice).size(11.5).color(WARN_TEXT));
+                        ui.label(RichText::new(&notice).size(ts.caption).color(p.warn_text));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             let dismiss_btn =
-                                Button::new(RichText::new("×").size(13.0).color(WARN_TEXT))
+                                Button::new(RichText::new("×").size(ts.label).color(p.warn_text))
                                     .fill(Color32::TRANSPARENT)
                                     .stroke(Stroke::NONE);
                             let resp = ui.add(dismiss_btn).on_hover_text(locale.dismiss_tip());
@@ -1148,8 +1503,8 @@ impl App {
 
         ui.add_space(10.0);
 
-        // Footer reserved height
-        let table_height = (ui.available_height() - 36.0).max(160.0);
+        let footer_reserve = (ts.caption + 24.0).max(36.0);
+        let table_height = (ui.available_height() - footer_reserve).max(160.0);
         let mut remove_index: Option<usize> = None;
         let mut retry_index: Option<usize> = None;
         let mut select_index: Option<usize> = None;
@@ -1157,14 +1512,14 @@ impl App {
 
         Frame::NONE
             .fill(if is_hovering_files {
-                BG_DROP_HOVER
+                p.bg_drop_hover
             } else {
-                BG_PANEL
+                p.bg_panel
             })
             .stroke(if is_hovering_files {
-                Stroke::new(1.5, ACCENT_TEXT)
+                Stroke::new(1.5, p.accent_text)
             } else {
-                Stroke::new(1.0, BORDER)
+                Stroke::new(1.0, p.border)
             })
             .corner_radius(CornerRadius::same(6))
             .show(ui, |ui| {
@@ -1174,16 +1529,16 @@ impl App {
                 if !self.rows.is_empty() {
                     if is_hovering_files {
                         Frame::NONE
-                            .fill(BG_DROP_HOVER)
+                            .fill(p.bg_drop_hover)
                             .inner_margin(Margin::symmetric(16, 8))
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.centered_and_justified(|ui| {
                                     ui.label(
                                         RichText::new(locale.drop_banner())
-                                            .size(12.0)
+                                            .size(ts.label)
                                             .strong()
-                                            .color(ACCENT_TEXT),
+                                            .color(p.accent_text),
                                     );
                                 });
                             });
@@ -1191,7 +1546,7 @@ impl App {
                     }
 
                     Frame::NONE
-                        .fill(BG_DEEP)
+                        .fill(p.bg_deep)
                         .inner_margin(Margin::symmetric(16, 8))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
@@ -1199,53 +1554,53 @@ impl App {
                                 queue_columns(ui.available_width(), ui.spacing().item_spacing.x);
                             ui.horizontal(|ui| {
                                 ui.allocate_ui_with_layout(
-                                    Vec2::new(layout.file_w, 16.0),
+                                    Vec2::new(layout.file_w, header_h),
                                     Layout::left_to_right(Align::Center),
                                     |ui| {
                                         ui.label(
                                             RichText::new(locale.col_file())
-                                                .size(11.5)
+                                                .size(ts.caption)
                                                 .strong()
-                                                .color(TEXT_MUTED),
+                                                .color(p.text_muted),
                                         );
                                     },
                                 );
                                 if layout.stacked {
                                     ui.allocate_ui_with_layout(
-                                        Vec2::new(layout.result_w, 16.0),
+                                        Vec2::new(layout.result_w, header_h),
                                         Layout::right_to_left(Align::Center),
                                         |ui| {
                                             ui.label(
                                                 RichText::new(locale.col_size_result())
-                                                    .size(11.5)
+                                                    .size(ts.caption)
                                                     .strong()
-                                                    .color(TEXT_MUTED),
+                                                    .color(p.text_muted),
                                             );
                                         },
                                     );
                                 } else {
                                     ui.allocate_ui_with_layout(
-                                        Vec2::new(layout.size_w, 16.0),
+                                        Vec2::new(layout.size_w, header_h),
                                         Layout::right_to_left(Align::Center),
                                         |ui| {
                                             ui.label(
                                                 RichText::new(locale.col_size())
-                                                    .size(11.5)
+                                                    .size(ts.caption)
                                                     .strong()
-                                                    .color(TEXT_MUTED),
+                                                    .color(p.text_muted),
                                             );
                                         },
                                     );
                                     ui.add_space(12.0);
                                     ui.allocate_ui_with_layout(
-                                        Vec2::new(layout.result_w, 16.0),
+                                        Vec2::new(layout.result_w, header_h),
                                         Layout::right_to_left(Align::Center),
                                         |ui| {
                                             ui.label(
                                                 RichText::new(locale.col_result())
-                                                    .size(11.5)
+                                                    .size(ts.caption)
                                                     .strong()
-                                                    .color(TEXT_MUTED),
+                                                    .color(p.text_muted),
                                             );
                                         },
                                     );
@@ -1263,7 +1618,7 @@ impl App {
                     ui.add(
                         egui::ProgressBar::new(progress)
                             .desired_height(4.0)
-                            .fill(ACCENT_TEXT)
+                            .fill(p.accent_text)
                             .corner_radius(CornerRadius::ZERO),
                     );
                 }
@@ -1280,28 +1635,28 @@ impl App {
                                 } else {
                                     locale.empty_title()
                                 };
-                                ui.label(RichText::new(title).size(14.5).strong().color(
+                                ui.label(RichText::new(title).size(ts.title).strong().color(
                                     if is_hovering_files {
-                                        ACCENT_TEXT
+                                        p.accent_text
                                     } else {
-                                        TEXT_PRIMARY
+                                        p.text_primary
                                     },
                                 ));
                                 ui.add_space(4.0);
                                 ui.label(
                                     RichText::new(locale.empty_subtitle())
-                                        .size(12.5)
-                                        .color(TEXT_MUTED),
+                                        .size(ts.label)
+                                        .color(p.text_muted),
                                 );
                                 ui.add_space(14.0);
                                 let empty_btn = Button::new(
                                     RichText::new(locale.add_images_long())
-                                        .size(12.5)
+                                        .size(ts.label)
                                         .strong()
-                                        .color(TEXT_PRIMARY),
+                                        .color(p.text_primary),
                                 )
-                                .fill(BG_BUTTON)
-                                .stroke(Stroke::new(1.0, BORDER))
+                                .fill(p.bg_button)
+                                .stroke(Stroke::new(1.0, p.border))
                                 .min_size(Vec2::new(168.0, 34.0));
                                 if ui.add_enabled(!self.busy, empty_btn).clicked() {
                                     trigger_pick_images = true;
@@ -1310,7 +1665,11 @@ impl App {
                         },
                     );
                 } else {
-                    let header_offset = if is_hovering_files { 74.0 } else { 40.0 };
+                    let header_offset = if is_hovering_files {
+                        header_h + 56.0
+                    } else {
+                        header_h + 22.0
+                    };
                     ScrollArea::vertical()
                         .id_salt("queue-scroll")
                         .auto_shrink([false, false])
@@ -1332,9 +1691,9 @@ impl App {
                                 let is_selected = selected_row == Some(idx);
 
                                 let row_fill = if is_selected {
-                                    BG_ROW_SELECTED
+                                    p.bg_row_selected
                                 } else if was_hovered {
-                                    BG_ROW_HOVER
+                                    p.bg_row_hover
                                 } else {
                                     Color32::TRANSPARENT
                                 };
@@ -1356,17 +1715,17 @@ impl App {
                                                 .to_string_lossy()
                                                 .into_owned();
 
-                                            // Column 1: File + subtitle
-                                            ui.allocate_ui_with_layout(
-                                                Vec2::new(layout.file_w, 38.0),
+                                            // Column 1: File + subtitle (clickable to select row)
+                                            let file_col = ui.allocate_ui_with_layout(
+                                                Vec2::new(layout.file_w, row_h),
                                                 Layout::top_down(Align::LEFT),
                                                 |ui| {
                                                     ui.add(
                                                         egui::Label::new(
                                                             RichText::new(&name)
-                                                                .size(14.0)
+                                                                .size(ts.body)
                                                                 .strong()
-                                                                .color(TEXT_PRIMARY),
+                                                                .color(p.text_primary),
                                                         )
                                                         .truncate(),
                                                     )
@@ -1389,15 +1748,15 @@ impl App {
                                                         row.status,
                                                         FileStatus::Failed(_)
                                                     ) {
-                                                        ERROR
+                                                        p.error
                                                     } else {
-                                                        TEXT_MUTED
+                                                        p.text_muted
                                                     };
                                                     ui.add(
                                                         egui::Label::new(
                                                             RichText::new(&subtitle)
                                                                 .monospace()
-                                                                .size(11.5)
+                                                                .size(ts.caption)
                                                                 .color(sub_color),
                                                         )
                                                         .truncate(),
@@ -1405,6 +1764,10 @@ impl App {
                                                     .on_hover_text(subtitle);
                                                 },
                                             );
+                                            if file_col.response.interact(Sense::click()).clicked()
+                                            {
+                                                select_index = Some(idx);
+                                            }
 
                                             let size_text = match &row.status {
                                                 FileStatus::Done(res) => format!(
@@ -1420,32 +1783,38 @@ impl App {
 
                                             if layout.stacked {
                                                 ui.allocate_ui_with_layout(
-                                                    Vec2::new(layout.result_w, 38.0),
+                                                    Vec2::new(layout.result_w, row_h),
                                                     Layout::top_down(Align::RIGHT),
                                                     |ui| {
                                                         ui.add(
                                                             egui::Label::new(
                                                                 RichText::new(&size_text)
                                                                     .monospace()
-                                                                    .size(12.0)
-                                                                    .color(TEXT_PRIMARY),
+                                                                    .size(ts.label)
+                                                                    .color(p.text_primary),
                                                             )
                                                             .truncate(),
                                                         );
-                                                        render_row_result(ui, &row.status, locale);
+                                                        render_row_result(
+                                                            ui,
+                                                            &row.status,
+                                                            locale,
+                                                            p,
+                                                            ts,
+                                                        );
                                                     },
                                                 );
                                             } else {
                                                 ui.allocate_ui_with_layout(
-                                                    Vec2::new(layout.size_w, 38.0),
+                                                    Vec2::new(layout.size_w, row_h),
                                                     Layout::right_to_left(Align::Center),
                                                     |ui| {
                                                         ui.add(
                                                             egui::Label::new(
                                                                 RichText::new(&size_text)
                                                                     .monospace()
-                                                                    .size(12.5)
-                                                                    .color(TEXT_PRIMARY),
+                                                                    .size(ts.label)
+                                                                    .color(p.text_primary),
                                                             )
                                                             .truncate(),
                                                         );
@@ -1454,17 +1823,23 @@ impl App {
 
                                                 ui.add_space(12.0);
                                                 ui.allocate_ui_with_layout(
-                                                    Vec2::new(layout.result_w, 38.0),
+                                                    Vec2::new(layout.result_w, row_h),
                                                     Layout::right_to_left(Align::Center),
                                                     |ui| {
-                                                        render_row_result(ui, &row.status, locale);
+                                                        render_row_result(
+                                                            ui,
+                                                            &row.status,
+                                                            locale,
+                                                            p,
+                                                            ts,
+                                                        );
                                                     },
                                                 );
                                             }
 
                                             // Column 4: Row actions (Retry + Remove)
                                             ui.allocate_ui_with_layout(
-                                                Vec2::new(layout.actions_w, 38.0),
+                                                Vec2::new(layout.actions_w, row_h),
                                                 Layout::right_to_left(Align::Center),
                                                 |ui| {
                                                     let can_remove = !busy
@@ -1473,31 +1848,37 @@ impl App {
                                                             FileStatus::Processing
                                                         );
                                                     let rm_color = if can_remove {
-                                                        TEXT_MUTED
+                                                        p.text_primary
                                                     } else {
-                                                        Color32::from_rgb(55, 64, 84)
+                                                        p.disabled_icon
                                                     };
                                                     let rm_btn = Button::new(
                                                         RichText::new("×")
-                                                            .size(14.0)
+                                                            .size(ts.title)
+                                                            .strong()
                                                             .color(rm_color),
                                                     )
-                                                    .fill(Color32::TRANSPARENT)
-                                                    .stroke(Stroke::NONE)
-                                                    .sense(if can_remove {
-                                                        Sense::click()
+                                                    .fill(if can_remove {
+                                                        p.bg_button
                                                     } else {
-                                                        Sense::hover()
+                                                        Color32::TRANSPARENT
                                                     })
-                                                    .min_size(Vec2::splat(24.0));
+                                                    .stroke(if can_remove {
+                                                        Stroke::new(1.0, p.border)
+                                                    } else {
+                                                        Stroke::NONE
+                                                    })
+                                                    .min_size(Vec2::splat(28.0));
                                                     let rm_label = locale.remove_item_label(&name);
                                                     let rm_tip = if can_remove {
                                                         rm_label.clone()
                                                     } else {
                                                         locale.wait_completion_tip().to_owned()
                                                     };
-                                                    let rm_resp =
-                                                        ui.add(rm_btn).on_hover_text(rm_tip);
+                                                    let rm_resp = ui
+                                                        .add_enabled(can_remove, rm_btn)
+                                                        .on_hover_text(&rm_tip)
+                                                        .on_disabled_hover_text(rm_tip);
                                                     let rm_a11y = rm_label;
                                                     rm_resp.widget_info(move || {
                                                         WidgetInfo::labeled(
@@ -1521,12 +1902,13 @@ impl App {
                                                             locale.retry_item_label(&name);
                                                         let retry_btn = Button::new(
                                                             RichText::new("↻")
-                                                                .size(13.5)
-                                                                .color(ACCENT_TEXT),
+                                                                .size(ts.body)
+                                                                .strong()
+                                                                .color(p.accent_text),
                                                         )
-                                                        .fill(Color32::TRANSPARENT)
-                                                        .stroke(Stroke::NONE)
-                                                        .min_size(Vec2::splat(24.0));
+                                                        .fill(p.bg_button)
+                                                        .stroke(Stroke::new(1.0, p.border))
+                                                        .min_size(Vec2::splat(28.0));
                                                         let retry_resp = ui
                                                             .add(retry_btn)
                                                             .on_hover_text(&retry_label);
@@ -1546,9 +1928,6 @@ impl App {
                                             );
                                         });
                                     });
-                                if row_resp.response.interact(Sense::click()).clicked() {
-                                    select_index = Some(idx);
-                                }
                                 ui.data_mut(|data| {
                                     data.insert_temp(hover_id, row_resp.response.hovered());
                                 });
@@ -1578,8 +1957,8 @@ impl App {
             if !self.rows.is_empty() {
                 ui.label(
                     RichText::new(locale.footer_drop_hint())
-                        .size(11.5)
-                        .color(TEXT_MUTED),
+                        .size(ts.caption)
+                        .color(p.text_muted),
                 );
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1590,8 +1969,8 @@ impl App {
                         self.quality
                     ))
                     .monospace()
-                    .size(11.5)
-                    .color(TEXT_MUTED),
+                    .size(ts.caption)
+                    .color(p.text_muted),
                 );
             });
         });
@@ -1607,6 +1986,7 @@ impl eframe::App for App {
         self.handle_dropped_files(&ctx);
         self.handle_shortcuts(&ctx);
 
+        let p = self.palette();
         let window_w = ctx.content_rect().width();
         let compact = window_w < 920.0;
         let sidebar_w = if compact { 256.0 } else { 300.0 };
@@ -1618,8 +1998,8 @@ impl eframe::App for App {
             .resizable(false)
             .frame(
                 Frame::NONE
-                    .fill(BG_PANEL)
-                    .stroke(Stroke::new(1.0, BORDER))
+                    .fill(p.bg_panel)
+                    .stroke(Stroke::new(1.0, p.border))
                     .inner_margin(Margin::same(sidebar_pad)),
             )
             .show(ui, |ui| {
@@ -1629,13 +2009,14 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(
                 Frame::NONE
-                    .fill(BG_MAIN)
+                    .fill(p.bg_main)
                     .inner_margin(Margin::same(central_pad)),
             )
             .show(ui, |ui| {
                 self.render_queue(ui);
             });
 
+        self.render_settings_modal(&ctx);
         self.render_metadata_modal(&ctx);
     }
 }
@@ -1649,7 +2030,7 @@ struct QueueColumnLayout {
 }
 
 fn queue_columns(available_width: f32, spacing: f32) -> QueueColumnLayout {
-    let actions_w = 54.0;
+    let actions_w = 64.0;
     if available_width < 580.0 {
         let result_w = (available_width * 0.42).clamp(140.0, 200.0);
         let file_w = (available_width - result_w - actions_w - 2.0 * spacing).max(100.0);
@@ -1676,7 +2057,13 @@ fn queue_columns(available_width: f32, spacing: f32) -> QueueColumnLayout {
     }
 }
 
-fn render_row_result(ui: &mut egui::Ui, status: &FileStatus, locale: Locale) {
+fn render_row_result(
+    ui: &mut egui::Ui,
+    status: &FileStatus,
+    locale: Locale,
+    p: ThemePalette,
+    ts: TypeScale,
+) {
     match status {
         FileStatus::Done(res) => {
             if let Ok(saved) = u64::try_from(res.saved_bytes())
@@ -1691,45 +2078,45 @@ fn render_row_result(ui: &mut egui::Ui, status: &FileStatus, locale: Locale) {
                     egui::Label::new(
                         RichText::new(locale.status_saved(saved, pct))
                             .monospace()
-                            .size(11.5)
-                            .color(SUCCESS),
+                            .size(ts.caption)
+                            .color(p.success),
                     )
                     .truncate(),
                 );
             } else {
                 ui.label(
                     RichText::new(locale.status_no_reduction())
-                        .size(11.5)
-                        .color(TEXT_SECONDARY),
+                        .size(ts.caption)
+                        .color(p.text_secondary),
                 );
             }
         }
         FileStatus::Pending => {
             ui.label(
                 RichText::new(locale.status_queued())
-                    .size(11.5)
-                    .color(ACCENT_TEXT),
+                    .size(ts.caption)
+                    .color(p.accent_text),
             );
         }
         FileStatus::Processing => {
             ui.label(
                 RichText::new(locale.status_processing())
-                    .size(11.5)
-                    .color(ACCENT_TEXT),
+                    .size(ts.caption)
+                    .color(p.accent_text),
             );
         }
         FileStatus::Cancelled => {
             ui.label(
                 RichText::new(locale.status_cancelled())
-                    .size(11.5)
-                    .color(TEXT_SECONDARY),
+                    .size(ts.caption)
+                    .color(p.text_secondary),
             );
         }
         FileStatus::Failed(_) => {
             ui.label(
                 RichText::new(locale.status_failed())
-                    .size(11.5)
-                    .color(ERROR),
+                    .size(ts.caption)
+                    .color(p.error),
             );
         }
     }
@@ -1770,12 +2157,18 @@ fn partition_supported_paths(paths: Vec<PathBuf>) -> (Vec<PathBuf>, usize) {
 }
 
 fn open_folder_in_os(dir: &Path) {
+    let Ok(canonical) = fs::canonicalize(dir) else {
+        return;
+    };
+    if !canonical.is_dir() {
+        return;
+    }
     #[cfg(target_os = "windows")]
-    let _ = Command::new("explorer").arg(dir).spawn();
+    let _ = Command::new("explorer").arg(&canonical).spawn();
     #[cfg(target_os = "macos")]
-    let _ = Command::new("open").arg(dir).spawn();
+    let _ = Command::new("open").arg(&canonical).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
-    let _ = Command::new("xdg-open").arg(dir).spawn();
+    let _ = Command::new("xdg-open").arg(&canonical).spawn();
 }
 
 #[cfg(test)]
