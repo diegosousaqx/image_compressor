@@ -1,8 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod i18n;
 
-const WINDOW_ICON_PNG: &[u8] = include_bytes!("../assets/image_compressor_128.png");
+const WINDOW_ICON_PNG: &[u8] = include_bytes!("../assets/app_icon.ico");
 
 fn load_window_icon() -> Option<eframe::egui::IconData> {
     let image = image::load_from_memory(WINDOW_ICON_PNG).ok()?.to_rgba8();
@@ -28,7 +29,7 @@ fn main() -> eframe::Result {
     };
 
     eframe::run_native(
-        "Compressor de imagens",
+        "Compressor de Imagens",
         options,
         Box::new(|_| Ok(Box::new(app::App::default()))),
     )

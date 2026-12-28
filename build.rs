@@ -1,12 +1,12 @@
 fn main() {
-    println!("cargo:rerun-if-changed=assets/image_compressor_128.png");
+    println!("cargo:rerun-if-changed=assets/app_icon_128.png");
 
     #[cfg(windows)]
     {
         use std::{env, fs, path::PathBuf};
 
-        let png = fs::read("assets/image_compressor_128.png")
-            .expect("assets/image_compressor_128.png must exist");
+        let png = fs::read("assets/app_icon_128.png")
+            .expect("assets/app_icon_128.png must exist");
         let len = u32::try_from(png.len()).expect("icon PNG too large");
 
         // Standard Windows ICO header wrapping a single 128x128 PNG image
