@@ -1,6 +1,6 @@
 [package]
-name = "image-compressor"
-version = "0.1.0"
+name = "guainumbit"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.95"
 license = "AGPL-3.0-or-later"
@@ -8,6 +8,7 @@ license = "AGPL-3.0-or-later"
 [dependencies]
 dssim-core = "3.4"
 eframe = { version = "0.38.0", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+egui_material_icons = "0.10"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 mozjpeg = { version = "0.10", default-features = false }
 oxipng = { version = "10.2", default-features = false, features = ["parallel"] }

@@ -16,9 +16,11 @@ use eframe::egui::{
     self, Align, Button, Color32, ColorImage, CornerRadius, Frame, Layout, Margin, RichText, Role,
     ScrollArea, Sense, Slider, Stroke, TextureHandle, TextureOptions, Vec2, Visuals, WidgetInfo,
 };
-use image_compressor::compression::{
-    CompressionProfile, CompressionResult, compress_file_with_profile,
+use egui_material_icons::icons::{
+    ICON_ADD, ICON_CHECK, ICON_CLOSE, ICON_DELETE, ICON_FOLDER, ICON_FOLDER_OPEN, ICON_REFRESH,
+    ICON_SETTINGS,
 };
+use guainumbit::compression::{CompressionProfile, CompressionResult, compress_file_with_profile};
 
 use crate::{
     i18n::Locale,
@@ -157,6 +159,7 @@ pub struct App {
     worker_error: Option<String>,
     drop_notice: Option<String>,
     sidebar_icon: Option<TextureHandle>,
+    icons_initialized: bool,
 }
 
 impl Default for App {
@@ -187,6 +190,14 @@ impl App {
             worker_error: None,
             drop_notice: None,
             sidebar_icon: None,
+            icons_initialized: false,
+        }
+    }
+
+    fn ensure_icons(&mut self, ctx: &egui::Context) {
+        if !self.icons_initialized {
+            egui_material_icons::initialize(ctx);
+            self.icons_initialized = true;
         }
     }
 
@@ -602,21 +613,22 @@ impl App {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
 
-                // Top Settings button
+                // Top Settings icon button
                 ui.horizontal(|ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let settings_btn = Button::new(
-                            RichText::new(locale.settings_btn())
-                                .size(ts.caption)
+                            ICON_SETTINGS
+                                .rich_text()
+                                .size(ts.title)
                                 .color(p.text_secondary),
                         )
                         .fill(p.bg_surface)
-                        .stroke(Stroke::new(1.0, p.border));
-                        if ui
-                            .add(settings_btn)
-                            .on_hover_text(locale.settings_tip())
-                            .clicked()
-                        {
+                        .stroke(Stroke::new(1.0, p.border))
+                        .min_size(Vec2::splat(28.0));
+                        let resp = ui.add(settings_btn).on_hover_text(locale.settings_tip());
+                        let label = locale.settings_btn();
+                        resp.widget_info(move || WidgetInfo::labeled(Role::Button, true, label));
+                        if resp.clicked() {
                             self.settings_open = true;
                         }
                     });
@@ -670,11 +682,13 @@ impl App {
                 );
 
                 ui.columns(2, |columns| {
-                    let add_btn = Button::new(
-                        RichText::new(locale.add_images_short())
+                    let add_label = locale.add_images_short().trim_start_matches("+ ");
+                    let add_btn = Button::new((
+                        ICON_ADD.rich_text().size(ts.label).color(p.text_primary),
+                        RichText::new(add_label)
                             .size(ts.label)
                             .color(p.text_primary),
-                    )
+                    ))
                     .fill(p.bg_button)
                     .stroke(Stroke::new(1.0, p.border))
                     .min_size(Vec2::new(columns[0].available_width(), 34.0));
@@ -686,11 +700,12 @@ impl App {
                         self.pick_images();
                     }
 
-                    let out_btn = Button::new(
+                    let out_btn = Button::new((
+                        ICON_FOLDER.rich_text().size(ts.label).color(p.text_primary),
                         RichText::new(locale.output_btn())
                             .size(ts.label)
                             .color(p.text_primary),
-                    )
+                    ))
                     .fill(p.bg_button)
                     .stroke(Stroke::new(1.0, p.border))
                     .min_size(Vec2::new(columns[1].available_width(), 34.0));
@@ -982,10 +997,11 @@ impl App {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(&error).size(ts.caption).color(p.error));
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let dismiss_btn =
-                                    Button::new(RichText::new("×").size(ts.label).color(p.error))
-                                        .fill(Color32::TRANSPARENT)
-                                        .stroke(Stroke::NONE);
+                                let dismiss_btn = Button::new(
+                                    ICON_CLOSE.rich_text().size(ts.label).color(p.error),
+                                )
+                                .fill(Color32::TRANSPARENT)
+                                .stroke(Stroke::NONE);
                                 let resp = ui.add(dismiss_btn).on_hover_text(locale.dismiss_tip());
                                 let dismiss_label = locale.dismiss_tip();
                                 resp.widget_info(move || {
@@ -1396,31 +1412,37 @@ impl App {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if !self.rows.is_empty() {
-                    let clear_all_btn = Button::new(
-                        RichText::new(locale.clear_all_btn())
-                            .size(ts.caption)
-                            .color(if !self.busy {
-                                p.text_secondary
-                            } else {
-                                p.text_muted
-                            }),
-                    )
-                    .fill(p.bg_surface)
-                    .stroke(Stroke::new(1.0, p.border));
-                    if ui.add_enabled(!self.busy, clear_all_btn).clicked() {
+                    let enabled = !self.busy;
+                    let clear_all_btn =
+                        Button::new(ICON_DELETE.rich_text().size(ts.body).color(if enabled {
+                            p.text_secondary
+                        } else {
+                            p.text_muted
+                        }))
+                        .fill(p.bg_surface)
+                        .stroke(Stroke::new(1.0, p.border))
+                        .min_size(Vec2::splat(28.0));
+                    let resp = ui
+                        .add_enabled(enabled, clear_all_btn)
+                        .on_hover_text(locale.clear_all_btn());
+                    let label = locale.clear_all_btn();
+                    resp.widget_info(move || WidgetInfo::labeled(Role::Button, enabled, label));
+                    if resp.clicked() {
                         self.clear_all();
                     }
                 }
 
-                let clear_btn = Button::new(
+                let clear_color = if has_completed {
+                    p.text_primary
+                } else {
+                    p.text_muted
+                };
+                let clear_btn = Button::new((
+                    ICON_CHECK.rich_text().size(ts.caption).color(clear_color),
                     RichText::new(locale.clear_completed_btn())
                         .size(ts.caption)
-                        .color(if has_completed {
-                            p.text_primary
-                        } else {
-                            p.text_muted
-                        }),
-                )
+                        .color(clear_color),
+                ))
                 .fill(p.bg_surface)
                 .stroke(Stroke::new(1.0, p.border));
                 if ui.add_enabled(has_completed, clear_btn).clicked() {
@@ -1428,40 +1450,41 @@ impl App {
                 }
 
                 if has_retryable {
-                    let retry_btn = Button::new(
-                        RichText::new(locale.retry_all_btn())
-                            .size(ts.caption)
-                            .color(if !self.busy {
-                                p.accent_text
-                            } else {
-                                p.text_muted
-                            }),
-                    )
-                    .fill(p.bg_surface)
-                    .stroke(Stroke::new(1.0, p.border));
-                    if ui
-                        .add_enabled(!self.busy, retry_btn)
-                        .on_hover_text(locale.retry_all_tip())
-                        .clicked()
-                    {
+                    let enabled = !self.busy;
+                    let retry_btn =
+                        Button::new(ICON_REFRESH.rich_text().size(ts.body).color(if enabled {
+                            p.accent_text
+                        } else {
+                            p.text_muted
+                        }))
+                        .fill(p.bg_surface)
+                        .stroke(Stroke::new(1.0, p.border))
+                        .min_size(Vec2::splat(28.0));
+                    let resp = ui
+                        .add_enabled(enabled, retry_btn)
+                        .on_hover_text(locale.retry_all_tip());
+                    let label = locale.retry_all_btn();
+                    resp.widget_info(move || WidgetInfo::labeled(Role::Button, enabled, label));
+                    if resp.clicked() {
                         self.retry_failed_and_cancelled();
                     }
                 }
 
                 if let Some(dir) = &open_dir {
                     let open_btn = Button::new(
-                        RichText::new(locale.open_folder_btn())
-                            .size(ts.caption)
-                            .strong()
+                        ICON_FOLDER_OPEN
+                            .rich_text()
+                            .size(ts.body)
                             .color(p.text_on_accent),
                     )
                     .fill(p.accent)
-                    .stroke(Stroke::NONE);
-                    if ui
-                        .add(open_btn)
-                        .on_hover_text(dir.display().to_string())
-                        .clicked()
-                    {
+                    .stroke(Stroke::NONE)
+                    .min_size(Vec2::splat(28.0));
+                    let tip = format!("{} ({})", locale.open_folder_btn(), dir.display());
+                    let resp = ui.add(open_btn).on_hover_text(tip);
+                    let label = locale.open_folder_btn();
+                    resp.widget_info(move || WidgetInfo::labeled(Role::Button, true, label));
+                    if resp.clicked() {
                         open_folder_in_os(dir);
                     }
                 }
@@ -1481,10 +1504,11 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&notice).size(ts.caption).color(p.warn_text));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let dismiss_btn =
-                                Button::new(RichText::new("×").size(ts.label).color(p.warn_text))
-                                    .fill(Color32::TRANSPARENT)
-                                    .stroke(Stroke::NONE);
+                            let dismiss_btn = Button::new(
+                                ICON_CLOSE.rich_text().size(ts.label).color(p.warn_text),
+                            )
+                            .fill(Color32::TRANSPARENT)
+                            .stroke(Stroke::NONE);
                             let resp = ui.add(dismiss_btn).on_hover_text(locale.dismiss_tip());
                             let dismiss_label = locale.dismiss_tip();
                             resp.widget_info(move || {
@@ -1853,9 +1877,9 @@ impl App {
                                                         p.disabled_icon
                                                     };
                                                     let rm_btn = Button::new(
-                                                        RichText::new("×")
-                                                            .size(ts.title)
-                                                            .strong()
+                                                        ICON_CLOSE
+                                                            .rich_text()
+                                                            .size(ts.body)
                                                             .color(rm_color),
                                                     )
                                                     .fill(if can_remove {
@@ -1901,9 +1925,9 @@ impl App {
                                                         let retry_label =
                                                             locale.retry_item_label(&name);
                                                         let retry_btn = Button::new(
-                                                            RichText::new("↻")
+                                                            ICON_REFRESH
+                                                                .rich_text()
                                                                 .size(ts.body)
-                                                                .strong()
                                                                 .color(p.accent_text),
                                                         )
                                                         .fill(p.bg_button)
@@ -1980,6 +2004,7 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.ensure_icons(&ctx);
         self.ensure_theme(&ctx);
         self.ensure_sidebar_icon(&ctx);
         self.poll_worker(&ctx);
@@ -2175,7 +2200,7 @@ fn open_folder_in_os(dir: &Path) {
 mod tests {
     use std::path::PathBuf;
 
-    use image_compressor::compression::CompressionResult;
+    use guainumbit::compression::CompressionResult;
 
     use super::*;
 

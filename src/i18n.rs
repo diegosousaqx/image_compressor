@@ -1,4 +1,4 @@
-use image_compressor::compression::{CompressionError, CompressionProfile};
+use guainumbit::compression::{CompressionError, CompressionProfile};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Locale {
@@ -10,8 +10,8 @@ pub enum Locale {
 impl Locale {
     pub fn app_title(self) -> &'static str {
         match self {
-            Self::PtBr => "Compressor de Imagens",
-            Self::En => "Image Compressor",
+            Self::PtBr => "Guainumbit",
+            Self::En => "Guainumbit",
         }
     }
 

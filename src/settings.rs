@@ -140,7 +140,7 @@ fn config_path() -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
 
-    Some(base.join("image-compressor").join("settings.ini"))
+    Some(base.join("guainumbit").join("settings.ini"))
 }
 
 #[cfg(test)]

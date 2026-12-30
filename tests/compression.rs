@@ -5,15 +5,15 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+use guainumbit::compression::{CompressionError, compress_batch, compress_file};
 use image::{DynamicImage, ImageFormat, RgbImage, codecs::jpeg::JpegEncoder};
-use image_compressor::compression::{CompressionError, compress_batch, compress_file};
 
 static NEXT_DIRECTORY: AtomicUsize = AtomicUsize::new(0);
 const PIXELS: [u8; 12] = [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255];
 
 fn temp_dir() -> PathBuf {
     let path = std::env::temp_dir().join(format!(
-        "image-compressor-{}-{}",
+        "guainumbit-{}-{}",
         std::process::id(),
         NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
     ));
@@ -261,7 +261,7 @@ fn png_lossy_reduces_truecolor_and_preserves_transparency() {
 
 #[test]
 fn perceptual_dssim_and_binary_search_select_acceptable_candidate() {
-    use image_compressor::compression::{perceptual_dssim, search_by_dssim};
+    use guainumbit::compression::{perceptual_dssim, search_by_dssim};
 
     let mut original = image::RgbaImage::new(64, 64);
     for y in 0..64u32 {
@@ -304,7 +304,7 @@ fn perceptual_dssim_and_binary_search_select_acceptable_candidate() {
 
 #[test]
 fn max_profile_compresses_without_growing() {
-    use image_compressor::compression::{CompressionProfile, compress_file_with_profile};
+    use guainumbit::compression::{CompressionProfile, compress_file_with_profile};
 
     let root = temp_dir();
     let outputs = root.join("outputs");

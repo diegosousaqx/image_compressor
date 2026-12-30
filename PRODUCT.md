@@ -40,21 +40,20 @@ Aplicativo desktop 100% local e offline em binário nativo Rust, sem envio de im
   - Baixo consumo de memória RAM (em repouso e durante compressões, adequado a PCs comuns e avançados).
   - Projeto open source sob licença **AGPL-3.0** (compatível com `dssim-core` e bibliotecas copyleft compatíveis com AGPL-3.0).
 - **Decisões em aberto / fora do escopo atual:**
-  - Nome definitivo do produto (título provisório: *Compressor de Imagens*).
   - Escopo de testes e distribuição para Linux e macOS.
   - Preservação configurável de EXIF/metadados, conversão entre formatos, redimensionamento e perfil `ultra` com Zopfli (adiados).
 
 ## Brand Commitments
 
-- **Nome:** em aberto (título provisório no repositório: *Compressor de Imagens* / `image-compressor`).
+- **Nome:** **Guainumbit** (`guainumbit`).
 - **Idioma e voz:** Português (pt-BR) e Inglês (en); comunicação direta, objetiva e honesta sobre o resultado real de cada arquivo (incluindo "sem redução" e falhas individuais).
-- **Assets existentes:** `assets/image_compressor.png` (logo/ícone principal) e `assets/image_compressor_128.png` (ícone da janela e do executável).
+- **Assets existentes:** `assets/app_icon_128.png` e `assets/app_icon.ico` (ícone da janela, barra lateral e executável).
 
 ## Evidence on Hand
 
 - Aplicativo desktop funcional em `src/main.rs`, `src/app.rs` e `src/compression.rs`, com 15 testes automatizados passando (`tests/compression.rs`, `tests/codec_support.rs` e testes unitários).
 - Documentação e especificações em `README.md`, `SPEC.md`, `spec/capability-map.md`, `spec/SPEC-*.md` e `docs/especificacao_tecnica_otimizacao_de_compressao_de_imagens.md`.
-- Assets reais em `assets/image_compressor.png` e `assets/image_compressor_128.png`.
+- Assets reais em `assets/app_icon_128.png` e `assets/app_icon.ico`.
 - Medições de diagnóstico de desempenho da V1 registradas em `tasks/todo.md` (Task 6).
 - **Ausências (não fabricar):** não há depoimentos, casos de uso públicos, benchmarks pós-`mozjpeg`/`libwebp`, domínio/URL oficial de download nem capturas de tela oficiais para a landing page.
 

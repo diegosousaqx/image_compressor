@@ -1,6 +1,6 @@
-# Compressor de Imagens em Rust
+# Guainumbit
 
-<p align="center"><img src="./assets/app_icon_128.png" width="100" height="100" alt="image compressor logo"></p>
+<p align="center"><img src="./assets/app_icon_128.png" width="100" height="100" alt="Guainumbit logo"></p>
 <br/>
 
 Aplicativo desktop local e 100% offline para reduzir o tamanho de arquivos **PNG**, **JPG/JPEG** e **WebP** sem alterar os arquivos originais.
