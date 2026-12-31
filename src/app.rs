@@ -17,8 +17,8 @@ use eframe::egui::{
     ScrollArea, Sense, Slider, Stroke, TextureHandle, TextureOptions, Vec2, Visuals, WidgetInfo,
 };
 use egui_material_icons::icons::{
-    ICON_ADD, ICON_CHECK, ICON_CLOSE, ICON_DELETE, ICON_FOLDER, ICON_FOLDER_OPEN, ICON_REFRESH,
-    ICON_SETTINGS,
+    ICON_ADD, ICON_CHECK, ICON_CLOSE, ICON_DELETE, ICON_FOLDER, ICON_FOLDER_OPEN, ICON_IMAGE,
+    ICON_REFRESH, ICON_SETTINGS,
 };
 use guainumbit::compression::{CompressionProfile, CompressionResult, compress_file_with_profile};
 
@@ -72,13 +72,13 @@ impl ThemePalette {
                 bg_row_hover: Color32::from_rgb(12, 17, 30),
                 bg_row_selected: Color32::from_rgb(16, 26, 48),
                 bg_drop_hover: Color32::from_rgb(11, 20, 38),
-                border: Color32::from_rgb(22, 30, 48),
-                accent: Color32::from_rgb(23, 54, 122),
-                accent_text: Color32::from_rgb(143, 175, 255),
-                text_primary: Color32::from_rgb(214, 223, 245),
-                text_on_accent: Color32::from_rgb(230, 238, 255),
-                text_secondary: Color32::from_rgb(148, 160, 189),
-                text_muted: Color32::from_rgb(123, 136, 168),
+                border: Color32::from_rgb(28, 38, 60),
+                accent: Color32::from_rgb(14, 116, 194),
+                accent_text: Color32::from_rgb(96, 185, 255),
+                text_primary: Color32::from_rgb(226, 234, 250),
+                text_on_accent: Color32::from_rgb(245, 250, 255),
+                text_secondary: Color32::from_rgb(172, 184, 210),
+                text_muted: Color32::from_rgb(142, 155, 184),
                 success: Color32::from_rgb(78, 222, 163),
                 error: Color32::from_rgb(248, 113, 113),
                 error_bg: Color32::from_rgb(38, 16, 18),
@@ -316,6 +316,20 @@ impl App {
                 _ => None,
             })
             .sum()
+    }
+
+    fn completed_totals(&self) -> Option<(usize, u64, u64)> {
+        let mut count = 0usize;
+        let mut before = 0u64;
+        let mut after = 0u64;
+        for row in &self.rows {
+            if let FileStatus::Done(res) = &row.status {
+                count += 1;
+                before = before.saturating_add(res.input_bytes);
+                after = after.saturating_add(res.output_bytes);
+            }
+        }
+        (count > 0).then_some((count, before, after))
     }
 
     fn last_output_directory(&self) -> Option<PathBuf> {
@@ -597,7 +611,7 @@ impl App {
         let locale = self.settings.locale;
         let p = self.palette();
         let ts = self.settings.type_scale();
-        ui.spacing_mut().item_spacing = Vec2::new(8.0, 10.0);
+        ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
 
         let bottom_reserve = if self.worker_error.is_some() {
             104.0
@@ -634,41 +648,45 @@ impl App {
                     });
                 });
 
-                // Top brand header with sidebar icon
-                let icon_size = if compact { 44.0 } else { 56.0 };
-                ui.vertical_centered(|ui| {
-                    if let Some(icon) = &self.sidebar_icon {
-                        ui.add(
-                            egui::Image::new((icon.id(), Vec2::splat(icon_size)))
-                                .corner_radius(CornerRadius::same(12)),
-                        );
-                        ui.add_space(6.0);
-                    }
-                    ui.label(
-                        RichText::new(locale.app_title())
-                            .size(ts.title)
-                            .strong()
-                            .color(p.text_primary),
-                    );
-                    Frame::NONE
-                        .fill(p.bg_surface)
-                        .stroke(Stroke::new(1.0, p.border))
-                        .corner_radius(CornerRadius::same(6))
-                        .inner_margin(Margin::symmetric(8, 3))
-                        .show(ui, |ui| {
-                            ui.label(
-                                RichText::new("PNG · JPG · WebP")
-                                    .monospace()
-                                    .size(ts.caption)
-                                    .color(p.text_secondary),
+                // Top brand header (compacts when queue has items)
+                if !self.rows.is_empty() {
+                    ui.horizontal(|ui| {
+                        if let Some(icon) = &self.sidebar_icon {
+                            ui.add(
+                                egui::Image::new((icon.id(), Vec2::splat(28.0)))
+                                    .corner_radius(CornerRadius::same(7)),
                             );
-                        });
-                    ui.label(
-                        RichText::new(locale.offline_reassurance())
-                            .size(ts.caption)
-                            .color(p.text_muted),
-                    );
-                });
+                        }
+                        ui.label(
+                            RichText::new(locale.app_title())
+                                .size(ts.title)
+                                .strong()
+                                .color(p.text_primary),
+                        );
+                    });
+                } else {
+                    let icon_size = if compact { 44.0 } else { 52.0 };
+                    ui.vertical_centered(|ui| {
+                        if let Some(icon) = &self.sidebar_icon {
+                            ui.add(
+                                egui::Image::new((icon.id(), Vec2::splat(icon_size)))
+                                    .corner_radius(CornerRadius::same(12)),
+                            );
+                            ui.add_space(4.0);
+                        }
+                        ui.label(
+                            RichText::new(locale.app_title())
+                                .size(ts.title)
+                                .strong()
+                                .color(p.text_primary),
+                        );
+                        ui.label(
+                            RichText::new(locale.offline_reassurance())
+                                .size(ts.caption)
+                                .color(p.text_secondary),
+                        );
+                    });
+                }
 
                 ui.add_space(2.0);
                 ui.separator();
@@ -757,10 +775,14 @@ impl App {
                         }
                         let (dest_text, dest_tip) = match &self.output_directory {
                             Some(dir) => {
-                                let s = dir.display().to_string();
+                                let full = dir.display().to_string();
+                                let short = dir
+                                    .file_name()
+                                    .map(|name| format!("…/{}", name.to_string_lossy()))
+                                    .unwrap_or_else(|| full.clone());
                                 (
-                                    s.clone(),
-                                    format!("{s}\n{}", locale.click_change_destination()),
+                                    short,
+                                    format!("{full}\n{}", locale.click_change_destination()),
                                 )
                             }
                             None => (
@@ -824,6 +846,7 @@ impl App {
                 });
 
                 ui.scope(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
                     ui.spacing_mut().slider_width = ui.available_width();
                     let slider_resp = ui.add_enabled(
                         !self.busy,
@@ -835,21 +858,19 @@ impl App {
                     slider_resp.widget_info(move || {
                         WidgetInfo::labeled(Role::Slider, enabled, format!("{q_label}: {q_val}"))
                     });
-                });
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("1")
-                            .monospace()
-                            .size(ts.caption)
-                            .color(p.text_muted),
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.horizontal(|ui| {
                         ui.label(
-                            RichText::new("100")
-                                .monospace()
+                            RichText::new(locale.quality_low_label())
                                 .size(ts.caption)
                                 .color(p.text_muted),
                         );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.label(
+                                RichText::new(locale.quality_high_label())
+                                    .size(ts.caption)
+                                    .color(p.text_muted),
+                            );
+                        });
                     });
                 });
                 ui.label(
@@ -889,6 +910,7 @@ impl App {
                                             p.text_secondary
                                         }),
                                     )
+                                    .wrap_mode(egui::TextWrapMode::Extend)
                                     .fill(if selected {
                                         p.accent
                                     } else {
@@ -960,7 +982,7 @@ impl App {
                         .color(if enabled {
                             p.text_on_accent
                         } else {
-                            p.text_muted
+                            p.text_secondary
                         }),
                 )
                 .fill(if enabled { p.accent } else { p.bg_button })
@@ -969,7 +991,7 @@ impl App {
                 } else {
                     Stroke::new(1.0, p.border)
                 })
-                .min_size(Vec2::new(ui.available_width(), 36.0));
+                .min_size(Vec2::new(ui.available_width(), 42.0));
                 let cta_tip = locale.compress_tip(queued, self.metadata_notice_pending);
                 if ui
                     .add_enabled(enabled, cta_btn)
@@ -1305,7 +1327,7 @@ impl App {
                     .inner_margin(Margin::same(20)),
             )
             .show(ctx, |ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(8.0, 10.0);
+                ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
                 ui.label(
                     RichText::new(locale.metadata_title())
                         .size(ts.title)
@@ -1390,28 +1412,30 @@ impl App {
                     .strong()
                     .color(p.text_primary),
             );
-            ui.add_space(4.0);
-            ui.label(
-                RichText::new(locale.queue_summary(total, queued))
-                    .monospace()
-                    .size(ts.label)
-                    .color(p.text_secondary),
-            );
-            if total_saved > 0 {
+            if !self.rows.is_empty() {
                 ui.add_space(4.0);
                 ui.label(
-                    RichText::new(locale.total_saved_summary(total_saved))
+                    RichText::new(locale.queue_summary(total, queued))
                         .monospace()
                         .size(ts.label)
-                        .color(p.success),
+                        .color(p.text_secondary),
                 );
+                if total_saved > 0 {
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(locale.total_saved_summary(total_saved))
+                            .monospace()
+                            .size(ts.label)
+                            .color(p.success),
+                    );
+                }
             }
             if self.busy {
                 ui.add_space(6.0);
                 ui.spinner();
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if !self.rows.is_empty() {
+            if !self.rows.is_empty() {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let enabled = !self.busy;
                     let clear_all_btn =
                         Button::new(ICON_DELETE.rich_text().size(ts.body).color(if enabled {
@@ -1430,65 +1454,65 @@ impl App {
                     if resp.clicked() {
                         self.clear_all();
                     }
-                }
 
-                let clear_color = if has_completed {
-                    p.text_primary
-                } else {
-                    p.text_muted
-                };
-                let clear_btn = Button::new((
-                    ICON_CHECK.rich_text().size(ts.caption).color(clear_color),
-                    RichText::new(locale.clear_completed_btn())
-                        .size(ts.caption)
-                        .color(clear_color),
-                ))
-                .fill(p.bg_surface)
-                .stroke(Stroke::new(1.0, p.border));
-                if ui.add_enabled(has_completed, clear_btn).clicked() {
-                    self.clear_completed();
-                }
+                    let clear_color = if has_completed {
+                        p.text_primary
+                    } else {
+                        p.text_secondary
+                    };
+                    let clear_btn = Button::new((
+                        ICON_CHECK.rich_text().size(ts.caption).color(clear_color),
+                        RichText::new(locale.clear_completed_btn())
+                            .size(ts.caption)
+                            .color(clear_color),
+                    ))
+                    .fill(p.bg_surface)
+                    .stroke(Stroke::new(1.0, p.border));
+                    if ui.add_enabled(has_completed, clear_btn).clicked() {
+                        self.clear_completed();
+                    }
 
-                if has_retryable {
-                    let enabled = !self.busy;
-                    let retry_btn =
-                        Button::new(ICON_REFRESH.rich_text().size(ts.body).color(if enabled {
-                            p.accent_text
-                        } else {
-                            p.text_muted
-                        }))
-                        .fill(p.bg_surface)
-                        .stroke(Stroke::new(1.0, p.border))
+                    if has_retryable {
+                        let enabled = !self.busy;
+                        let retry_btn =
+                            Button::new(ICON_REFRESH.rich_text().size(ts.body).color(if enabled {
+                                p.accent_text
+                            } else {
+                                p.text_muted
+                            }))
+                            .fill(p.bg_surface)
+                            .stroke(Stroke::new(1.0, p.border))
+                            .min_size(Vec2::splat(28.0));
+                        let resp = ui
+                            .add_enabled(enabled, retry_btn)
+                            .on_hover_text(locale.retry_all_tip());
+                        let label = locale.retry_all_btn();
+                        resp.widget_info(move || WidgetInfo::labeled(Role::Button, enabled, label));
+                        if resp.clicked() {
+                            self.retry_failed_and_cancelled();
+                        }
+                    }
+
+                    if let Some(dir) = &open_dir {
+                        let open_btn = Button::new(
+                            ICON_FOLDER_OPEN
+                                .rich_text()
+                                .size(ts.body)
+                                .color(p.text_on_accent),
+                        )
+                        .fill(p.accent)
+                        .stroke(Stroke::NONE)
                         .min_size(Vec2::splat(28.0));
-                    let resp = ui
-                        .add_enabled(enabled, retry_btn)
-                        .on_hover_text(locale.retry_all_tip());
-                    let label = locale.retry_all_btn();
-                    resp.widget_info(move || WidgetInfo::labeled(Role::Button, enabled, label));
-                    if resp.clicked() {
-                        self.retry_failed_and_cancelled();
+                        let tip = format!("{} ({})", locale.open_folder_btn(), dir.display());
+                        let resp = ui.add(open_btn).on_hover_text(tip);
+                        let label = locale.open_folder_btn();
+                        resp.widget_info(move || WidgetInfo::labeled(Role::Button, true, label));
+                        if resp.clicked() {
+                            open_folder_in_os(dir);
+                        }
                     }
-                }
-
-                if let Some(dir) = &open_dir {
-                    let open_btn = Button::new(
-                        ICON_FOLDER_OPEN
-                            .rich_text()
-                            .size(ts.body)
-                            .color(p.text_on_accent),
-                    )
-                    .fill(p.accent)
-                    .stroke(Stroke::NONE)
-                    .min_size(Vec2::splat(28.0));
-                    let tip = format!("{} ({})", locale.open_folder_btn(), dir.display());
-                    let resp = ui.add(open_btn).on_hover_text(tip);
-                    let label = locale.open_folder_btn();
-                    resp.widget_info(move || WidgetInfo::labeled(Role::Button, true, label));
-                    if resp.clicked() {
-                        open_folder_in_os(dir);
-                    }
-                }
-            });
+                });
+            }
         });
 
         if let Some(notice) = self.drop_notice.clone() {
@@ -1534,7 +1558,7 @@ impl App {
         let mut select_index: Option<usize> = None;
         let mut trigger_pick_images = false;
 
-        Frame::NONE
+        let queue_frame = Frame::NONE
             .fill(if is_hovering_files {
                 p.bg_drop_hover
             } else {
@@ -1648,44 +1672,60 @@ impl App {
                 }
 
                 if self.rows.is_empty() {
+                    let content_h = 196.0;
+                    let top_pad = ((table_height - content_h) * 0.5).max(24.0);
                     ui.allocate_ui_with_layout(
-                        Vec2::new(ui.available_width(), table_height.max(120.0)),
-                        Layout::centered_and_justified(egui::Direction::TopDown),
+                        Vec2::new(ui.available_width(), table_height.max(content_h + 48.0)),
+                        Layout::top_down(Align::Center),
                         |ui| {
-                            ui.vertical_centered(|ui| {
-                                ui.add_space(((table_height - 110.0) * 0.45).max(20.0));
-                                let title = if is_hovering_files {
-                                    locale.drop_banner()
+                            ui.add_space(top_pad);
+                            ui.label(ICON_IMAGE.rich_text().size(44.0).color(
+                                if is_hovering_files {
+                                    p.accent_text
                                 } else {
-                                    locale.empty_title()
-                                };
-                                ui.label(RichText::new(title).size(ts.title).strong().color(
-                                    if is_hovering_files {
-                                        p.accent_text
-                                    } else {
-                                        p.text_primary
-                                    },
-                                ));
-                                ui.add_space(4.0);
-                                ui.label(
-                                    RichText::new(locale.empty_subtitle())
-                                        .size(ts.label)
-                                        .color(p.text_muted),
-                                );
-                                ui.add_space(14.0);
-                                let empty_btn = Button::new(
-                                    RichText::new(locale.add_images_long())
-                                        .size(ts.label)
-                                        .strong()
-                                        .color(p.text_primary),
-                                )
-                                .fill(p.bg_button)
-                                .stroke(Stroke::new(1.0, p.border))
-                                .min_size(Vec2::new(168.0, 34.0));
-                                if ui.add_enabled(!self.busy, empty_btn).clicked() {
-                                    trigger_pick_images = true;
-                                }
-                            });
+                                    p.text_muted
+                                },
+                            ));
+                            ui.add_space(8.0);
+                            let title = if is_hovering_files {
+                                locale.drop_banner()
+                            } else {
+                                locale.empty_title()
+                            };
+                            ui.label(RichText::new(title).size(ts.title).strong().color(
+                                if is_hovering_files {
+                                    p.accent_text
+                                } else {
+                                    p.text_primary
+                                },
+                            ));
+                            ui.add_space(4.0);
+                            ui.label(
+                                RichText::new(locale.empty_subtitle())
+                                    .size(ts.label)
+                                    .color(p.text_secondary),
+                            );
+                            ui.add_space(16.0);
+                            let empty_label = locale.add_images_long().trim_start_matches("+ ");
+                            let empty_btn = Button::new((
+                                ICON_ADD.rich_text().size(ts.label).color(p.text_on_accent),
+                                RichText::new(empty_label)
+                                    .size(ts.label)
+                                    .strong()
+                                    .color(p.text_on_accent),
+                            ))
+                            .fill(p.accent)
+                            .stroke(Stroke::NONE)
+                            .min_size(Vec2::new(180.0, 38.0));
+                            if ui.add_enabled(!self.busy, empty_btn).clicked() {
+                                trigger_pick_images = true;
+                            }
+                            ui.add_space(20.0);
+                            ui.label(
+                                RichText::new(locale.empty_hints().join("  ·  "))
+                                    .size(ts.caption)
+                                    .color(p.text_muted),
+                            );
                         },
                     );
                 } else {
@@ -1960,6 +2000,33 @@ impl App {
                 }
             });
 
+        if self.rows.is_empty() {
+            let dash_rect = queue_frame.response.rect.shrink(14.0);
+            let dash_stroke = Stroke::new(
+                1.2,
+                if is_hovering_files {
+                    p.accent_text
+                } else {
+                    p.border
+                },
+            );
+            let painter = ui.painter();
+            let corners = [
+                dash_rect.left_top(),
+                dash_rect.right_top(),
+                dash_rect.right_bottom(),
+                dash_rect.left_bottom(),
+            ];
+            for i in 0..4 {
+                painter.add(egui::Shape::dashed_line(
+                    &[corners[i], corners[(i + 1) % 4]],
+                    dash_stroke,
+                    8.0,
+                    6.0,
+                ));
+            }
+        }
+
         if trigger_pick_images {
             self.pick_images();
         }
@@ -1986,16 +2053,24 @@ impl App {
                 );
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(
-                    RichText::new(format!(
-                        "{} · Q{}",
-                        locale.profile_label(self.profile),
-                        self.quality
-                    ))
-                    .monospace()
-                    .size(ts.caption)
-                    .color(p.text_muted),
-                );
+                if self.busy && self.batch_total > 0 {
+                    ui.label(
+                        RichText::new(
+                            locale.processing_status(self.batch_completed, self.batch_total),
+                        )
+                        .monospace()
+                        .size(ts.caption)
+                        .color(p.accent_text),
+                    );
+                } else if let Some((count, before, after)) = self.completed_totals() {
+                    ui.label(
+                        RichText::new(locale.batch_summary(count, before, after))
+                            .monospace()
+                            .size(ts.caption)
+                            .strong()
+                            .color(p.success),
+                    );
+                }
             });
         });
     }
@@ -2014,7 +2089,7 @@ impl eframe::App for App {
         let p = self.palette();
         let window_w = ctx.content_rect().width();
         let compact = window_w < 920.0;
-        let sidebar_w = if compact { 256.0 } else { 300.0 };
+        let sidebar_w = if compact { 272.0 } else { 316.0 };
         let sidebar_pad = if compact { 16 } else { 20 };
         let central_pad = if compact { 16 } else { 24 };
 

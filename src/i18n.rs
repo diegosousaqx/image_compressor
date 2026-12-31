@@ -87,8 +87,8 @@ impl Locale {
 
     pub fn auto_destination(self) -> &'static str {
         match self {
-            Self::PtBr => "Automático (subpasta /compressed)",
-            Self::En => "Automatic (/compressed subfolder)",
+            Self::PtBr => "Automático (/compressed)",
+            Self::En => "Automatic (/compressed)",
         }
     }
 
@@ -667,6 +667,62 @@ impl Locale {
             match self {
                 Self::PtBr => formatted.replace('.', ","),
                 Self::En => formatted,
+            }
+        }
+    }
+
+    pub fn empty_hints(self) -> [&'static str; 3] {
+        match self {
+            Self::PtBr => [
+                "PNG · JPG · WebP",
+                "Arraste arquivos ou pastas",
+                "Originais preservados",
+            ],
+            Self::En => [
+                "PNG · JPG · WebP",
+                "Drop files or folders",
+                "Originals untouched",
+            ],
+        }
+    }
+
+    pub fn quality_low_label(self) -> &'static str {
+        match self {
+            Self::PtBr => "1 · Menor",
+            Self::En => "1 · Smaller",
+        }
+    }
+
+    pub fn quality_high_label(self) -> &'static str {
+        match self {
+            Self::PtBr => "Melhor · 100",
+            Self::En => "Best · 100",
+        }
+    }
+
+    pub fn processing_status(self, completed: usize, total: usize) -> String {
+        match self {
+            Self::PtBr => format!("Comprimindo {completed} de {total}..."),
+            Self::En => format!("Compressing {completed} of {total}..."),
+        }
+    }
+
+    pub fn batch_summary(self, count: usize, before: u64, after: u64) -> String {
+        let pct = if before > 0 {
+            ((before.saturating_sub(after)) as f64 / before as f64 * 100.0).round() as u64
+        } else {
+            0
+        };
+        let before_str = self.format_bytes(before);
+        let after_str = self.format_bytes(after);
+        match self {
+            Self::PtBr => {
+                let noun = if count == 1 { "imagem" } else { "imagens" };
+                format!("{count} {noun} · {before_str} → {after_str} · você economizou {pct}%")
+            }
+            Self::En => {
+                let noun = if count == 1 { "image" } else { "images" };
+                format!("{count} {noun} · {before_str} → {after_str} · you saved {pct}%")
             }
         }
     }
