@@ -14,7 +14,7 @@ use std::{
         mpsc::{self, Receiver, TryRecvError},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use eframe::egui::{
@@ -373,6 +373,7 @@ impl App {
         }
 
         let batch_len = files.len();
+        let batch_id = crate::diagnostics::new_batch_id();
         let custom_output_dir = self.output_directory.clone();
         let quality = self.quality;
         let profile = self.profile;
@@ -383,8 +384,26 @@ impl App {
         let worker = thread::Builder::new()
             .name("image-compression".to_owned())
             .spawn(move || {
+                let batch_start = Instant::now();
+                crate::diagnostics::log_event(
+                    "batch_started",
+                    &[
+                        ("batch_id", batch_id.clone()),
+                        ("count", batch_len.to_string()),
+                        (
+                            "profile",
+                            crate::diagnostics::profile_name(profile).to_owned(),
+                        ),
+                        ("quality", quality.to_string()),
+                    ],
+                );
+                let mut succeeded = 0usize;
+                let mut failed = 0usize;
+                let mut cancelled = 0usize;
+
                 for path in files {
                     if worker_cancel.load(Ordering::Relaxed) {
+                        cancelled += 1;
                         let _ = sender.send(WorkerMessage::Cancelled(path));
                         context.request_repaint();
                         continue;
@@ -392,16 +411,75 @@ impl App {
                     let _ = sender.send(WorkerMessage::Started(path.clone()));
                     context.request_repaint();
 
+                    let item_start = Instant::now();
+                    let fmt_label = crate::diagnostics::format_name(&path);
                     let dir = resolve_output_dir(&path, custom_output_dir.as_deref());
-                    let result = fs::create_dir_all(&dir)
-                        .map_err(|_| locale.create_dir_error(&dir))
-                        .and_then(|()| {
-                            compress_file_with_profile(&path, &dir, quality, profile)
-                                .map_err(|error| locale.friendly_compression_error(&error))
-                        });
+                    let result = match fs::create_dir_all(&dir) {
+                        Ok(()) => match compress_file_with_profile(&path, &dir, quality, profile) {
+                            Ok(res) => {
+                                succeeded += 1;
+                                crate::diagnostics::log_event(
+                                    "file_compressed",
+                                    &[
+                                        ("batch_id", batch_id.clone()),
+                                        ("format", fmt_label.to_owned()),
+                                        (
+                                            "duration_ms",
+                                            item_start.elapsed().as_millis().to_string(),
+                                        ),
+                                        ("input_bytes", res.input_bytes.to_string()),
+                                        ("output_bytes", res.output_bytes.to_string()),
+                                    ],
+                                );
+                                Ok(res)
+                            }
+                            Err(error) => {
+                                failed += 1;
+                                crate::diagnostics::log_event(
+                                    "file_failed",
+                                    &[
+                                        ("batch_id", batch_id.clone()),
+                                        ("format", fmt_label.to_owned()),
+                                        (
+                                            "duration_ms",
+                                            item_start.elapsed().as_millis().to_string(),
+                                        ),
+                                        (
+                                            "error_kind",
+                                            crate::diagnostics::error_kind(&error).to_owned(),
+                                        ),
+                                    ],
+                                );
+                                Err(locale.friendly_compression_error(&error))
+                            }
+                        },
+                        Err(err) => {
+                            failed += 1;
+                            crate::diagnostics::log_event(
+                                "file_failed",
+                                &[
+                                    ("batch_id", batch_id.clone()),
+                                    ("format", fmt_label.to_owned()),
+                                    ("error_kind", format!("create_dir_{:?}", err.kind())),
+                                ],
+                            );
+                            Err(locale.create_dir_error(&dir))
+                        }
+                    };
                     let _ = sender.send(WorkerMessage::Item(path, result));
                     context.request_repaint();
                 }
+
+                crate::diagnostics::log_event(
+                    "batch_finished",
+                    &[
+                        ("batch_id", batch_id),
+                        ("succeeded", succeeded.to_string()),
+                        ("failed", failed.to_string()),
+                        ("cancelled", cancelled.to_string()),
+                        ("duration_ms", batch_start.elapsed().as_millis().to_string()),
+                    ],
+                );
                 let _ = sender.send(WorkerMessage::Finished);
                 context.request_repaint();
             });

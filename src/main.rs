@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod diagnostics;
 mod i18n;
 mod settings;
 
@@ -17,6 +18,8 @@ fn load_window_icon() -> Option<eframe::egui::IconData> {
 }
 
 fn main() -> eframe::Result {
+    diagnostics::install_panic_hook();
+
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([1120.0, 720.0])
         .with_min_inner_size([760.0, 520.0]);

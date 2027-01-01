@@ -118,10 +118,27 @@ impl AppSettings {
         let Some(path) = config_path() else {
             return;
         };
-        if let Some(parent) = path.parent() {
-            let _ = fs::create_dir_all(parent);
+        if let Some(parent) = path.parent()
+            && let Err(err) = fs::create_dir_all(parent)
+        {
+            crate::diagnostics::log_event(
+                "settings_save_failed",
+                &[
+                    ("stage", "create_dir".to_owned()),
+                    ("kind", format!("{:?}", err.kind())),
+                ],
+            );
+            return;
         }
-        let _ = fs::write(path, self.serialize());
+        if let Err(err) = fs::write(path, self.serialize()) {
+            crate::diagnostics::log_event(
+                "settings_save_failed",
+                &[
+                    ("stage", "write".to_owned()),
+                    ("kind", format!("{:?}", err.kind())),
+                ],
+            );
+        }
     }
 }
 

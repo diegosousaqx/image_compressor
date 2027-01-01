@@ -723,4 +723,18 @@ impl Locale {
             }
         }
     }
+
+    pub fn open_logs_btn(self) -> &'static str {
+        match self {
+            Self::PtBr => "Abrir pasta de logs",
+            Self::En => "Open logs folder",
+        }
+    }
+
+    pub fn open_logs_tip(self) -> &'static str {
+        match self {
+            Self::PtBr => "Abre a pasta local de logs (100% offline, sem nomes de arquivos)",
+            Self::En => "Opens the local logs folder (100% offline, no filenames logged)",
+        }
+    }
 }

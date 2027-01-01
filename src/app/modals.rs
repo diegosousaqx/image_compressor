@@ -218,6 +218,21 @@ impl App {
 
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
+                    let logs_btn = Button::new(
+                        RichText::new(locale.open_logs_btn())
+                            .size(ts.caption)
+                            .color(p.text_secondary),
+                    )
+                    .fill(Color32::TRANSPARENT)
+                    .stroke(Stroke::new(1.0, p.border));
+                    if ui
+                        .add(logs_btn)
+                        .on_hover_text(locale.open_logs_tip())
+                        .clicked()
+                        && let Some(dir) = crate::diagnostics::ensure_logs_dir()
+                    {
+                        super::open_folder_in_os(&dir);
+                    }
                     if self.settings.font_size != DEFAULT_FONT_SIZE {
                         let reset_btn = Button::new(
                             RichText::new(locale.reset_font_btn())
