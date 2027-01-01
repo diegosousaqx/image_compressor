@@ -25,6 +25,8 @@
 - [x] Validação de magic bytes (`FormatMismatch`) e `is_dir()` ao abrir pasta no SO
 - [x] Auditoria de dependências e atualização de `Cargo.lock`
 - [x] Zero `unsafe`, `unwrap()`, `expect()` ou `panic!` em `src/`
+- [x] Observabilidade local 100% offline (`src/diagnostics.rs`: `crash.log`, `guainumbit.log` em JSONL com rotação de 1 MB, `batch_id` e zero PII) + botão **Abrir pasta de logs**
+- [x] Regras de versionamento SemVer e histórico documentados em `CHANGELOG.md`
 
 ## Próximos passos / Backlog
 
