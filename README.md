@@ -14,12 +14,16 @@ Aplicativo desktop local e 100% offline para reduzir o tamanho de arquivos **PNG
   - **Rápido:** menor tempo de processamento (`oxipng` preset 1).
   - **Equilibrado (padrão):** equilíbrio entre velocidade e redução.
   - **Máximo:** `oxipng` preset 4 + busca binária perceptual com `dssim-core` para encontrar o menor arquivo dentro da meta visual.
-- **Lote responsivo e seguro:**
-  - Progresso incremental por arquivo fora da thread da UI.
-  - Botão **Cancelar** cooperativo (itens já concluídos são mantidos; restantes ficam marcados como *Cancelado*).
+- **Interface moderna e acessível (`egui`/`eframe`):**
+  - Temas **Escuro** e **Claro**, idioma **Português (BR) / English** e tamanho de fonte configurável (`11–22 px`) persistidos em `settings.ini`.
+  - Arrastar e soltar (drag-and-drop) com filtragem de formatos, ícones via `egui_material_icons`, atalhos de teclado e rótulos para leitores de tela.
+  - Subpasta automática segura `/compressed` ao lado dos originais (ou pasta de destino customizada).
+- **Segurança e robustez:**
+  - Limites de leitura segura (100 MB por arquivo, até `16384×16384 px` e 512 MB de decodificação) e validação de *magic bytes* contra arquivos adulterados.
+  - Progresso incremental por arquivo fora da thread da UI e botão **Cancelar** cooperativo.
   - Nunca sobrescreve originais nem arquivos existentes no destino (gera sufixo `_compressed`).
   - Fallback byte a byte: a saída nunca fica maior que a entrada.
-  - Tamanhos e economia exibidos em unidades legíveis (`B`, `KB`, `MB`, `GB`) em português.
+  - Tamanhos e economia exibidos em unidades legíveis (`B`, `KB`, `MB`, `GB`) conforme o idioma selecionado.
 
 ## Pré-requisitos
 
@@ -46,3 +50,15 @@ cargo test
 cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
 ```
+
+## Estrutura do projeto
+
+- `src/compression.rs` — motor de compressão (PNG lossless/lossy, JPEG, WebP, busca perceptual DSSIM e validações de segurança).
+- `src/app/` — interface desktop modular (`mod.rs`, `theme.rs`, `sidebar.rs`, `queue.rs`, `modals.rs`).
+- `src/settings.rs` — persistência de preferências (`locale`, `theme`, `font_size`).
+- `src/i18n.rs` — textos e formatação em Português (BR) e Inglês.
+- `STATUS.md` — rastreio do status atual e próximos passos.
+
+## Licença
+
+Distribuído sob a licença **GNU AGPL-3.0-or-later**. Veja [LICENSE](./LICENSE) para detalhes.
