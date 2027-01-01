@@ -3,7 +3,7 @@ use std::{
     ffi::OsStr,
     fmt,
     fs::{self, File, OpenOptions},
-    io::{self, Cursor, Write},
+    io::{self, Cursor, Read, Write},
     path::{Path, PathBuf},
 };
 
@@ -32,7 +32,6 @@ pub enum CompressionError {
     InvalidQuality(u8),
     MissingFileName,
     TooManyNameCollisions,
-    InputChanged(PathBuf),
     Io(io::Error),
     Image(image::ImageError),
     Png(oxipng::PngError),
@@ -82,11 +81,6 @@ impl fmt::Display for CompressionError {
                     "Não foi possível encontrar um nome de saída disponível."
                 )
             }
-            Self::InputChanged(path) => write!(
-                formatter,
-                "O arquivo mudou durante a compressão: {}",
-                path.display()
-            ),
             Self::Io(error) | Self::Image(image::ImageError::IoError(error)) => {
                 write!(formatter, "{error}")
             }
@@ -256,16 +250,17 @@ pub fn compress_file_with_profile(
         return Err(CompressionError::InvalidQuality(quality));
     }
 
-    let file_size = fs::metadata(input)?.len();
-    if file_size > MAX_INPUT_BYTES {
+    let mut original = Vec::new();
+    File::open(input)?
+        .take(MAX_INPUT_BYTES + 1)
+        .read_to_end(&mut original)?;
+    let input_bytes = original.len() as u64;
+    if input_bytes > MAX_INPUT_BYTES {
         return Err(CompressionError::FileTooLarge {
-            bytes: file_size,
+            bytes: input_bytes,
             max_bytes: MAX_INPUT_BYTES,
         });
     }
-
-    let original = fs::read(input)?;
-    let input_bytes = original.len() as u64;
     validate_magic_and_dimensions(&original, format)?;
 
     let optimized = match format {
@@ -451,6 +446,31 @@ fn quantize_png(
         .map_err(Into::into)
 }
 
+fn downscale_if_large(img: &image::RgbaImage) -> Option<image::RgbaImage> {
+    let (w, h) = img.dimensions();
+    if u64::from(w) * u64::from(h) > 1_000_000 {
+        let nw = (w / 2).max(1);
+        let nh = (h / 2).max(1);
+        Some(image::imageops::resize(
+            img,
+            nw,
+            nh,
+            image::imageops::FilterType::Triangle,
+        ))
+    } else {
+        None
+    }
+}
+
+fn to_dssim_rgba(img: &image::RgbaImage) -> Vec<oxipng::RGBA8> {
+    img.as_raw()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|px| oxipng::RGBA8::new(px[0], px[1], px[2], px[3]))
+        .collect()
+}
+
 pub fn perceptual_dssim(
     original: &image::RgbaImage,
     candidate: &image::RgbaImage,
@@ -461,34 +481,18 @@ pub fn perceptual_dssim(
         ));
     }
 
-    let (w, h) = original.dimensions();
-    let (orig_ref, cand_ref);
-    let (orig, cand) = if u64::from(w) * u64::from(h) > 1_000_000 {
-        let nw = (w / 2).max(1);
-        let nh = (h / 2).max(1);
-        orig_ref = image::imageops::resize(original, nw, nh, image::imageops::FilterType::Triangle);
-        cand_ref =
-            image::imageops::resize(candidate, nw, nh, image::imageops::FilterType::Triangle);
-        (&orig_ref, &cand_ref)
-    } else {
-        (original, candidate)
-    };
+    let orig_scaled = downscale_if_large(original);
+    let cand_scaled = downscale_if_large(candidate);
+    let orig = orig_scaled.as_ref().unwrap_or(original);
+    let cand = cand_scaled.as_ref().unwrap_or(candidate);
 
     let attr = dssim_core::Dssim::new();
-    let to_rgba = |img: &image::RgbaImage| -> Vec<oxipng::RGBA8> {
-        img.as_raw()
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|px| oxipng::RGBA8::new(px[0], px[1], px[2], px[3]))
-            .collect()
-    };
     let (cw, ch) = (orig.width() as usize, orig.height() as usize);
     let orig_img = attr
-        .create_image_rgba(&to_rgba(orig), cw, ch)
+        .create_image_rgba(&to_dssim_rgba(orig), cw, ch)
         .ok_or_else(|| CompressionError::Perceptual("Falha ao criar imagem DSSIM.".to_owned()))?;
     let cand_img = attr
-        .create_image_rgba(&to_rgba(cand), cw, ch)
+        .create_image_rgba(&to_dssim_rgba(cand), cw, ch)
         .ok_or_else(|| {
             CompressionError::Perceptual("Falha ao criar candidato DSSIM.".to_owned())
         })?;
@@ -506,6 +510,14 @@ pub fn search_by_dssim<F>(
 where
     F: FnMut(u32) -> Result<Vec<u8>, CompressionError>,
 {
+    let orig_scaled = downscale_if_large(original);
+    let orig = orig_scaled.as_ref().unwrap_or(original);
+    let (cw, ch) = (orig.width() as usize, orig.height() as usize);
+    let attr = dssim_core::Dssim::new();
+    let orig_img = attr
+        .create_image_rgba(&to_dssim_rgba(orig), cw, ch)
+        .ok_or_else(|| CompressionError::Perceptual("Falha ao criar imagem DSSIM.".to_owned()))?;
+
     let mut low = min;
     let mut high = max;
     let mut best: Option<(u32, Vec<u8>, f64)> = None;
@@ -517,7 +529,20 @@ where
         let mid = low + (high - low) / 2;
         let bytes = encode_candidate(mid)?;
         let decoded = image::load_from_memory(&bytes)?.to_rgba8();
-        let score = perceptual_dssim(original, &decoded)?;
+        if decoded.dimensions() != original.dimensions() {
+            return Err(CompressionError::Perceptual(
+                "Dimensões diferentes entre original e candidato.".to_owned(),
+            ));
+        }
+        let cand_scaled = downscale_if_large(&decoded);
+        let cand = cand_scaled.as_ref().unwrap_or(&decoded);
+        let cand_img = attr
+            .create_image_rgba(&to_dssim_rgba(cand), cw, ch)
+            .ok_or_else(|| {
+                CompressionError::Perceptual("Falha ao criar candidato DSSIM.".to_owned())
+            })?;
+        let (val, _) = attr.compare(&orig_img, cand_img);
+        let score: f64 = val.into();
 
         if score <= max_dssim {
             let is_smaller = best

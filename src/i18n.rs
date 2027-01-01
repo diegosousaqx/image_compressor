@@ -631,9 +631,6 @@ impl Locale {
             (Self::En, CompressionError::InvalidQuality(q)) => {
                 format!("Invalid quality ({q}). Use a value from 1 to 100.")
             }
-            (Self::En, CompressionError::InputChanged(_)) => {
-                "File changed during compression. Please retry.".to_owned()
-            }
             (Self::En, CompressionError::TooManyNameCollisions) => {
                 "Could not find an available output filename.".to_owned()
             }
